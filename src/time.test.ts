@@ -1,7 +1,7 @@
 import type { CalendarEvent } from "@dockpost/sdk";
 import { describe, expect, it } from "vitest";
 
-import { allDayOn, calendarKey, detailsOf, draftFor, layoutDay, startOfWeek } from "./time";
+import { allDayOn, calendarKey, detailsOf, draftFor, endAfter, layoutDay, shifted, startOfWeek } from "./time";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
 
@@ -24,6 +24,22 @@ function event(id: string, start: Date | string, end: Date | string): CalendarEv
 }
 
 describe("the calendar's time logic", () => {
+  it("moves an event without changing how long it is", () => {
+    const late = shifted(event("late", at(14, 23), at(15, 1)), 1, -30);
+    expect([late.start, late.end]).toEqual([at(15, 22, 30).toISOString(), at(16, 0, 30).toISOString()]);
+    const trip = shifted(event("trip", "2026-12-30", "2027-01-02"), 2, 45);
+    expect([trip.start, trip.end]).toEqual(["2027-01-01", "2027-01-04"]);
+  });
+
+  it("moves the form's end with its start, and waits while a time is incomplete", () => {
+    const draft = draftFor(null, at(14, 23, 30), "c");
+    expect(endAfter(draft, { ...draft, start: "09:00" })).toEqual({ endDate: "2026-12-14", end: "10:00" });
+    expect(endAfter(draft, { ...draft, date: "2027-01-08" })).toEqual({ endDate: "2027-01-09", end: "00:30" });
+    expect(endAfter(draft, { ...draft, date: "" })).toBeNull();
+    const days = { ...draft, allDay: true, endDate: "2026-12-16" };
+    expect(endAfter(days, { ...days, date: "2026-12-20" })?.endDate).toBe("2026-12-22");
+  });
+
   it("starts weeks on Monday", () => {
     expect(startOfWeek(at(13, 15))).toEqual(at(7, 0)); // Sunday 13 December
     expect(startOfWeek(at(14, 0))).toEqual(at(14, 0));

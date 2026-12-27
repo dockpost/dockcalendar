@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
 
   import { errorMessage, t } from "./i18n.svelte";
-  import { calendarKey, detailsOf, type Draft } from "./time";
+  import { calendarKey, detailsOf, type Draft, endAfter } from "./time";
 
   let {
     dockpost,
@@ -23,6 +23,9 @@
 
   // svelte-ignore state_referenced_locally
   let draft: Draft = $state({ ...initial });
+  /** The start the end was last fitted to. */
+  // svelte-ignore state_referenced_locally
+  let was = { date: initial.date, start: initial.start };
   let scope: Scope = $state("occurrence");
   let error: string | null = $state(null);
   let busy = $state(false);
@@ -34,6 +37,14 @@
   );
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+  /** Keeps the event as long as it was while its start changes. */
+  function startMoved() {
+    const end = endAfter(was, draft);
+    if (!end) return;
+    Object.assign(draft, end);
+    was = { date: draft.date, start: draft.start };
+  }
+
   async function save(submit: SubmitEvent) {
     submit.preventDefault();
     const result = detailsOf(draft, timeZone);
@@ -44,7 +55,7 @@
     busy = true;
     try {
       if (event) {
-        await dockpost.calendar.update({ account: event.account, id: event.id, event: result.event, scope: event.series ? scope : "series" });
+        await dockpost.calendar.update({ account: event.account, id: event.id, event: { ...result.event, busy: event.busy }, scope: event.series ? scope : "series" });
       } else {
         await dockpost.calendar.create(result);
       }
@@ -98,8 +109,8 @@
     <label>
       <span>{t("form.starts")}</span>
       <span class="when">
-        <input type="date" bind:value={draft.date} required disabled={readOnly} />
-        {#if !draft.allDay}<input type="time" bind:value={draft.start} required disabled={readOnly} />{/if}
+        <input type="date" bind:value={draft.date} oninput={startMoved} required disabled={readOnly} />
+        {#if !draft.allDay}<input type="time" bind:value={draft.start} oninput={startMoved} required disabled={readOnly} />{/if}
       </span>
     </label>
     <label>
