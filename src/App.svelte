@@ -5,7 +5,7 @@
 
   import EventForm from "./EventForm.svelte";
   import { errorMessage, lang, t } from "./i18n.svelte";
-  import { addDays, allDayOn, bounds, calendarKey, type Draft, draftFor, layoutDay, startOfDay, startOfWeek } from "./time";
+  import { addDays, allDayOn, bounds, calendarKey, type Draft, draftFor, layoutDay, shifted, startOfDay, startOfWeek } from "./time";
 
   let { dockpost }: { dockpost: Dockpost } = $props();
 
@@ -21,15 +21,27 @@
   let now = $state(new Date());
   let error: string | null = $state(null);
   let editing: { event: CalendarEvent | null; draft: Draft } | null = $state(null);
-  let toast: string | null = $state(null);
+  let toast: { text: string; undo?: () => unknown } | null = $state(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let scroller: HTMLElement | undefined = $state();
+  let grid: HTMLElement | undefined = $state();
+  /** The event under the pressed pointer, and how far it has been dragged. */
+  let drag: { event: CalendarEvent; x: number; y: number; scrolled: number; active: boolean; days: number; minutes: number } | null = $state(null);
+  /** Where the pointer was pressed, and whether it dragged since: neither may end in a click elsewhere. */
+  let pressed: EventTarget | null = null;
+  let dragged = false;
 
   const first = $derived(mode === "week" ? startOfWeek(anchor) : anchor);
   const days = $derived(Array.from({ length: mode === "week" ? 7 : 1 }, (_, i) => addDays(first, i)));
   const keyOf = (c: { account: string; id?: string; calendar?: string }) => calendarKey(c.account, c.id ?? c.calendar ?? "");
   const colors = $derived(new Map(calendars.map((c, i) => [keyOf(c), c.color ?? PALETTE[i % PALETTE.length]!])));
-  const shown = $derived(events.filter((e) => !hidden.includes(calendarKey(e.account, e.calendar))));
+  const isDragged = (event: CalendarEvent) => Boolean(drag?.active && drag.event.id === event.id && drag.event.account === event.account);
+  // A dragged event shows where it would go.
+  const shown = $derived(
+    events
+      .filter((e) => !hidden.includes(calendarKey(e.account, e.calendar)))
+      .map((e) => (drag && isDragged(e) ? shifted(drag.event, drag.days, drag.minutes) : e)),
+  );
   const colorOf = (event: CalendarEvent) => colors.get(calendarKey(event.account, event.calendar)) ?? PALETTE[0]!;
 
   async function load() {
@@ -71,13 +83,65 @@
     editing = { event: null, draft: draftFor(null, start, calendar) };
   }
 
+  function open(click: MouseEvent, event: CalendarEvent) {
+    // The click that ends a drag; one from the keyboard has no count.
+    if (dragged && click.detail) return;
+    edit(events.find((e) => e.id === event.id && e.account === event.account) ?? event);
+  }
+
+  function press(pointer: PointerEvent, event: CalendarEvent) {
+    const calendar = calendars.find((c) => c.account === event.account && c.id === event.calendar);
+    if (pointer.button !== 0 || !calendar || calendar.readOnly) return;
+    drag = { event, x: pointer.clientX, y: pointer.clientY, scrolled: scroller?.scrollTop ?? 0, active: false, days: 0, minutes: 0 };
+  }
+
+  function dragTo(pointer: PointerEvent) {
+    if (!drag || !grid) return;
+    const x = pointer.clientX - drag.x;
+    const y = pointer.clientY - drag.y + (scroller?.scrollTop ?? 0) - drag.scrolled;
+    if (!drag.active) {
+      if (Math.hypot(x, y) < 5) return;
+      drag.active = dragged = true;
+      // The grid, not the event: that one is drawn anew in the day it is over.
+      grid.setPointerCapture(pointer.pointerId);
+    }
+    const column = grid.querySelector(".column")?.getBoundingClientRect().width || 1;
+    drag.days = days.length > 1 ? Math.round(x / column) : 0;
+    drag.minutes = drag.event.allDay ? 0 : Math.round(((y / HOUR) * 60) / 15) * 15;
+  }
+
+  function drop() {
+    const done = drag;
+    drag = null;
+    if (!done?.active || (!done.days && !done.minutes)) return;
+    void move(done.event, shifted(done.event, done.days, done.minutes));
+  }
+
+  /** Changes when an event is: one occurrence of a series only, as Undo brings it back. */
+  async function move(from: CalendarEvent, to: CalendarEvent, undoing = false) {
+    const put = (event: CalendarEvent) => (events = events.map((e) => (e.id === event.id && e.account === event.account ? event : e)));
+    const { account, id, series, calendar, title, location, description, allDay, start, end, busy } = to;
+    const timeZone = to.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    put(to);
+    try {
+      const event = { calendar, title, location, description, allDay, start, end, timeZone, busy };
+      await dockpost.calendar.update({ account, id, event, scope: series ? "occurrence" : "series" });
+      if (!undoing) notify(t("toast.moved"), () => move(to, from, true));
+      await load();
+    } catch (e) {
+      put(from);
+      error = errorMessage(e);
+    }
+  }
+
   function edit(event: CalendarEvent) {
     editing = { event, draft: draftFor(event, new Date(), keyOf(event)) };
   }
 
   /** A click on free space in a day column opens a new event at that half hour. */
   function pick(click: MouseEvent, day: Date) {
-    if (click.target !== click.currentTarget) return;
+    // Pressed on an event and released here: not a click on free space.
+    if (click.target !== click.currentTarget || pressed !== click.currentTarget) return;
     const minutes = Math.floor(click.offsetY / (HOUR / 2)) * 30;
     create(new Date(day.getTime() + minutes * 60_000));
   }
@@ -85,10 +149,20 @@
   function closed(done?: "saved" | "removed") {
     editing = null;
     if (!done) return;
-    toast = t(`toast.${done}`);
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = null), 4000);
+    notify(t(`toast.${done}`));
     void load();
+  }
+
+  function notify(text: string, undo?: () => unknown) {
+    toast = { text, undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = null), 6000);
+  }
+
+  function undo() {
+    const action = toast?.undo;
+    toast = null;
+    void action?.();
   }
 
   const step = (by: number) => (anchor = addDays(anchor, by * days.length));
@@ -100,12 +174,14 @@
     new: { key: "N", run: () => create() },
     day: { key: "D", run: () => (mode = "day") },
     week: { key: "W", run: () => (mode = "week") },
+    undo: { key: "Z", run: undo },
   };
   const keys: Record<string, string> = { ArrowLeft: "previous", ArrowRight: "next" };
   for (const [id, action] of Object.entries(actions)) keys[action.key.toLowerCase()] = id;
 
   function onkeydown(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey || editing) return;
+    if (event.key === "Escape") drag = null;
     if (event.target instanceof HTMLInputElement) return;
     const id = keys[event.key];
     if (!id) return;
@@ -164,7 +240,16 @@
     bounds(event).start.toLocaleTimeString(lang.current, { hour: "numeric", minute: "2-digit" });
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window
+  {onkeydown}
+  onpointerdowncapture={(e) => {
+    pressed = e.target;
+    dragged = false;
+  }}
+  onpointermove={dragTo}
+  onpointerup={drop}
+  onpointercancel={() => (drag = null)}
+/>
 
 <div class="app">
   <aside aria-label={t("calendars")}>
@@ -202,7 +287,7 @@
     </header>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-    <div class="grid" style:--days={days.length} style:--hour="{HOUR}px" aria-label={t("grid")}>
+    <div class="grid" class:dragging={drag?.active} bind:this={grid} style:--days={days.length} style:--hour="{HOUR}px" aria-label={t("grid")}>
       <div class="row heads">
         <span class="gutter"></span>
         {#each days as day (day.getTime())}
@@ -217,7 +302,7 @@
         {#each days as day (day.getTime())}
           <span class="cell">
             {#each allDayOn(shown, day) as event (event.id)}
-              <button class="chip" style:--color={colorOf(event)} onclick={() => edit(event)}>{event.title || t("untitled")}</button>
+              <button class="chip" style:--color={colorOf(event)} class:dragged={isDragged(event)} onpointerdown={(e) => press(e, event)} onclick={(e) => open(e, event)}>{event.title || t("untitled")}</button>
             {/each}
           </span>
         {/each}
@@ -241,7 +326,9 @@
                   style:height="{(placed.height / 60) * HOUR - 2}px"
                   style:left="calc({placed.column} / {placed.columns} * 100%)"
                   style:width="calc(100% / {placed.columns} - 4px)"
-                  onclick={() => edit(placed.event)}
+                  class:dragged={isDragged(placed.event)}
+                  onpointerdown={(e) => press(e, placed.event)}
+                  onclick={(e) => open(e, placed.event)}
                 >
                   <strong>{placed.event.title || t("untitled")}</strong>
                   <span>{timeLabel(placed.event)}{placed.event.location ? ` · ${placed.event.location}` : ""}</span>
@@ -259,7 +346,14 @@
 {#if editing}
   <EventForm {dockpost} {calendars} event={editing.event} draft={editing.draft} onclose={closed} />
 {/if}
-{#if toast}<Toast>{toast}</Toast>{/if}
+{#if toast}
+  <Toast>
+    {toast.text}
+    {#snippet action()}
+      {#if toast?.undo}<Button onclick={undo}>{t("toast.undo")}</Button>{/if}
+    {/snippet}
+  </Toast>
+{/if}
 
 <style>
   .app {
@@ -424,6 +518,18 @@
     flex-direction: column;
     gap: 1px;
     white-space: normal;
+  }
+  .grid {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dragging,
+  .dragging button {
+    cursor: grabbing;
+  }
+  .dragged {
+    z-index: 1;
+    box-shadow: var(--shadow);
   }
   .event:focus-visible,
   .chip:focus-visible {

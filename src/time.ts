@@ -24,7 +24,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A local date as `2026-12-24`. */
 export function isoDate(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** A local time of day as `09:30`. */
@@ -42,6 +42,15 @@ export function parseDate(text: string): Date {
 export function bounds(event: CalendarEvent): { start: Date; end: Date } {
   if (event.allDay) return { start: parseDate(event.start), end: parseDate(event.end) };
   return { start: new Date(event.start), end: new Date(event.end) };
+}
+
+/** `event` some days and minutes later, just as long; an all-day one moves by days only. */
+export function shifted(event: CalendarEvent, days: number, minutes: number): CalendarEvent {
+  const { start, end } = bounds(event);
+  if (event.allDay) return { ...event, start: isoDate(addDays(start, days)), end: isoDate(addDays(end, days)) };
+  const moved = addDays(start, days);
+  moved.setMinutes(moved.getMinutes() + minutes);
+  return { ...event, start: moved.toISOString(), end: new Date(moved.getTime() + end.getTime() - start.getTime()).toISOString() };
 }
 
 /** The all-day events that cover `day`. */
@@ -158,6 +167,18 @@ export function draftFor(event: CalendarEvent | null, slot: Date, calendar: stri
     description: event.description,
     repeat: "",
   };
+}
+
+/** The end that keeps the event as long as it was when its start moves from `was`; null while a time is incomplete. */
+export function endAfter(was: Pick<Draft, "date" | "start">, draft: Draft): Pick<Draft, "endDate" | "end"> | null {
+  const [before, start, end] = [`${was.date}T${was.start}`, `${draft.date}T${draft.start}`, `${draft.endDate}T${draft.end}`].map((time) => new Date(time));
+  if (![before!, start!, end!].every((time) => !Number.isNaN(time.getTime()))) return null;
+  if (draft.allDay) {
+    const days = Math.round((parseDate(draft.date).getTime() - parseDate(was.date).getTime()) / 86_400_000);
+    return { endDate: isoDate(addDays(parseDate(draft.endDate), days)), end: draft.end };
+  }
+  const moved = new Date(start!.getTime() + end!.getTime() - before!.getTime());
+  return { endDate: isoDate(moved), end: isoTime(moved) };
 }
 
 /** The form as the core takes it, or the key of what is wrong with it. */

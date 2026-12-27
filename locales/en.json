@@ -53,5 +53,8 @@
   "error.network": "Network error ({detail})",
   "error.unexpected-response": "The server sent an unexpected response ({detail})",
   "error.unknown-account": "This account no longer exists",
-  "error.invalid-params": "Not accepted ({detail})"
+  "error.invalid-params": "Not accepted ({detail})",
+  "toast.moved": "Event moved",
+  "toast.undo": "Undo",
+  "command.undo": "Calendar: undo moving an event"
 }
