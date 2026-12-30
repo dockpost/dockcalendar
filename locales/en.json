@@ -29,6 +29,7 @@
   "form.scope": "Apply to",
   "scope.occurrence": "Only this event",
   "scope.series": "Every event in the series",
+  "form.saving": "Saving …",
   "form.save": "Save",
   "form.cancel": "Cancel",
   "form.remove": "Delete",
