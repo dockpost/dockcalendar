@@ -29,7 +29,6 @@
   "form.scope": "इस पर लागू करें",
   "scope.occurrence": "केवल यह इवेंट",
   "scope.series": "शृंखला के सभी इवेंट",
-  "form.saving": "सहेजा जा रहा है…",
   "form.save": "सहेजें",
   "form.cancel": "रद्द करें",
   "form.remove": "हटाएँ",
@@ -57,5 +56,5 @@
   "error.invalid-params": "स्वीकार नहीं किया गया ({detail})",
   "toast.moved": "इवेंट ले जाया गया",
   "toast.undo": "पूर्ववत करें",
-  "command.undo": "कैलेंडर: इवेंट ले जाना पूर्ववत करें"
+  "command.undo": "कैलेंडर: पूर्ववत करें"
 }

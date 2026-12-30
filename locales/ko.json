@@ -29,7 +29,6 @@
   "form.scope": "적용 대상",
   "scope.occurrence": "이 일정만",
   "scope.series": "반복되는 모든 일정",
-  "form.saving": "저장 중…",
   "form.save": "저장",
   "form.cancel": "취소",
   "form.remove": "삭제",
@@ -57,5 +56,5 @@
   "error.invalid-params": "받아들여지지 않았습니다 ({detail})",
   "toast.moved": "일정을 이동했습니다",
   "toast.undo": "실행 취소",
-  "command.undo": "캘린더: 일정 이동 취소"
+  "command.undo": "캘린더: 실행 취소"
 }

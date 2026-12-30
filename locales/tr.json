@@ -29,7 +29,6 @@
   "form.scope": "Şuna uygula",
   "scope.occurrence": "Yalnızca bu etkinlik",
   "scope.series": "Serideki tüm etkinlikler",
-  "form.saving": "Kaydediliyor…",
   "form.save": "Kaydet",
   "form.cancel": "İptal",
   "form.remove": "Sil",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Kabul edilmedi ({detail})",
   "toast.moved": "Etkinlik taşındı",
   "toast.undo": "Geri al",
-  "command.undo": "Takvim: etkinlik taşımayı geri al"
+  "command.undo": "Takvim: geri al"
 }

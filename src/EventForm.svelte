@@ -1,24 +1,31 @@
 <script lang="ts">
   import { Button } from "@dockpost/components";
-  import type { Calendar, CalendarEvent, Scope, Dockpost } from "@dockpost/sdk";
+  import type { Calendar, CalendarEvent, EventDetails, Scope } from "@dockpost/sdk";
   import { onMount } from "svelte";
 
-  import { errorMessage, t } from "./i18n.svelte";
+  import { t } from "./i18n.svelte";
   import { calendarKey, detailsOf, type Draft, endAfter } from "./time";
 
   let {
-    dockpost,
     calendars,
     event,
     draft: initial,
+    scope: applied = "occurrence",
+    error: reason,
+    onsave,
+    onremove,
     onclose,
   }: {
-    dockpost: Dockpost;
     calendars: Calendar[];
     /** The event being edited; null for a new one. */
     event: CalendarEvent | null;
     draft: Draft;
-    onclose: (done?: "saved" | "removed") => void;
+    /** What it applied to and why the server refused it, if it did. */
+    scope?: Scope;
+    error?: string;
+    onsave: (form: { event: CalendarEvent | null; draft: Draft; scope: Scope }, details: { account: string; event: EventDetails }) => void;
+    onremove: (event: CalendarEvent, scope: Scope) => void;
+    onclose: () => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -26,9 +33,10 @@
   /** The start the end was last fitted to. */
   // svelte-ignore state_referenced_locally
   let was = { date: initial.date, start: initial.start };
-  let scope: Scope = $state("occurrence");
-  let error: string | null = $state(null);
-  let busy = $state(false);
+  // svelte-ignore state_referenced_locally
+  let scope: Scope = $state(applied);
+  // svelte-ignore state_referenced_locally
+  let error: string | null = $state(reason ?? null);
   let titleInput: HTMLInputElement | undefined = $state();
 
   const writable = $derived(calendars.filter((c) => !c.readOnly));
@@ -45,37 +53,11 @@
     was = { date: draft.date, start: draft.start };
   }
 
-  async function save(submit: SubmitEvent) {
+  function save(submit: SubmitEvent) {
     submit.preventDefault();
     const result = detailsOf(draft, timeZone);
-    if ("invalid" in result) {
-      error = t(result.invalid);
-      return;
-    }
-    busy = true;
-    try {
-      if (event) {
-        await dockpost.calendar.update({ account: event.account, id: event.id, event: { ...result.event, busy: event.busy }, scope: event.series ? scope : "series" });
-      } else {
-        await dockpost.calendar.create(result);
-      }
-      onclose("saved");
-    } catch (e) {
-      error = errorMessage(e);
-      busy = false;
-    }
-  }
-
-  async function remove() {
-    if (!event) return;
-    busy = true;
-    try {
-      await dockpost.calendar.remove({ account: event.account, id: event.id, scope: event.series ? scope : "series" });
-      onclose("removed");
-    } catch (e) {
-      error = errorMessage(e);
-      busy = false;
-    }
+    if ("invalid" in result) error = t(result.invalid);
+    else onsave({ event, draft: $state.snapshot(draft), scope }, result);
   }
 
   function onkeydown(key: KeyboardEvent) {
@@ -153,10 +135,10 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     <footer>
-      {#if event && !readOnly}<Button type="button" variant="quiet" onclick={remove} disabled={busy}>{t("form.remove")}</Button>{/if}
+      {#if event && !readOnly}<Button type="button" variant="quiet" onclick={() => onremove(event, scope)}>{t("form.remove")}</Button>{/if}
       <span class="spacer"></span>
       <Button type="button" onclick={() => onclose()}>{t("form.cancel")}</Button>
-      {#if !readOnly}<Button type="submit" variant="primary" disabled={busy}>{t(busy ? "form.saving" : "form.save")}</Button>{/if}
+      {#if !readOnly}<Button type="submit" variant="primary">{t("form.save")}</Button>{/if}
     </footer>
   </form>
 </div>

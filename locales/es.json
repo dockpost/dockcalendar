@@ -29,7 +29,6 @@
   "form.scope": "Aplicar a",
   "scope.occurrence": "Solo este evento",
   "scope.series": "Todos los eventos de la serie",
-  "form.saving": "Guardando…",
   "form.save": "Guardar",
   "form.cancel": "Cancelar",
   "form.remove": "Eliminar",
@@ -57,5 +56,5 @@
   "error.invalid-params": "No aceptado ({detail})",
   "toast.moved": "Evento movido",
   "toast.undo": "Deshacer",
-  "command.undo": "Calendario: deshacer el cambio de un evento"
+  "command.undo": "Calendario: deshacer"
 }

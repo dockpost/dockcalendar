@@ -29,7 +29,6 @@
   "form.scope": "Apply to",
   "scope.occurrence": "Only this event",
   "scope.series": "Every event in the series",
-  "form.saving": "Saving …",
   "form.save": "Save",
   "form.cancel": "Cancel",
   "form.remove": "Delete",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Not accepted ({detail})",
   "toast.moved": "Event moved",
   "toast.undo": "Undo",
-  "command.undo": "Calendar: undo moving an event"
+  "command.undo": "Calendar: undo"
 }

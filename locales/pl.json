@@ -29,7 +29,6 @@
   "form.scope": "Zastosuj do",
   "scope.occurrence": "Tylko to wydarzenie",
   "scope.series": "Wszystkie wydarzenia serii",
-  "form.saving": "Zapisywanie…",
   "form.save": "Zapisz",
   "form.cancel": "Anuluj",
   "form.remove": "Usuń",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Nie przyjęto ({detail})",
   "toast.moved": "Wydarzenie przeniesione",
   "toast.undo": "Cofnij",
-  "command.undo": "Kalendarz: cofnij przeniesienie wydarzenia"
+  "command.undo": "Kalendarz: cofnij"
 }

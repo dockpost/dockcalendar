@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, Toast } from "@dockpost/components";
-  import { type Calendar, type CalendarEvent, type Command, type EmailData, emailNote, type Dockpost } from "@dockpost/sdk";
+  import { type Calendar, type CalendarEvent, type Command, type EmailData, emailNote, type Dockpost, type EventDetails, type Scope } from "@dockpost/sdk";
   import { onMount } from "svelte";
 
   import EventForm from "./EventForm.svelte";
@@ -13,14 +13,37 @@
   const HOUR = 48;
   const PALETTE = ["#3555e0", "#1f9d6b", "#d9822b", "#b04fc4", "#d64545", "#2b8fb3"];
 
+  /** How long a deleted event can be brought back; only then does the server hear of it. */
+  const UNDO_MS = 6000;
+
   let calendars: Calendar[] = $state([]);
   let events: CalendarEvent[] = $state([]);
+  let loaded = $state(false);
+  /** Shown over what the device knows until the server has confirmed it. */
+  interface Change {
+    /** The events it takes the place of. */
+    replaces: (event: CalendarEvent) => boolean;
+    event?: CalendarEvent;
+  }
+  let changes: Change[] = $state.raw([]);
+  let added = 0;
+  /** Sends the last deletion, which Undo can still stop. */
+  let removal: { send: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   let hidden: string[] = $state([]);
   let mode = $state<"day" | "week">("week");
   let anchor = $state(startOfDay(new Date()));
   let now = $state(new Date());
   let error: string | null = $state(null);
-  let editing: { event: CalendarEvent | null; draft: Draft } | null = $state(null);
+  interface Editing {
+    event: CalendarEvent | null;
+    draft: Draft;
+    scope?: Scope;
+    /** Why the server refused it as it is. */
+    error?: string;
+  }
+  let editing: Editing | null = $state(null);
+  /** Refused while another form was open. */
+  let refused: Editing[] = [];
   let toast: { text: string; undo?: () => unknown } | null = $state(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let scroller: HTMLElement | undefined = $state();
@@ -37,8 +60,10 @@
   const colors = $derived(new Map(calendars.map((c, i) => [keyOf(c), c.color ?? PALETTE[i % PALETTE.length]!])));
   const isDragged = (event: CalendarEvent) => Boolean(drag?.active && drag.event.id === event.id && drag.event.account === event.account);
   // A dragged event shows where it would go.
+  const known = $derived(changes.reduce((list, c) => [...list.filter((e) => !c.replaces(e)), ...(c.event ? [c.event] : [])], events));
+  const isAdding = (event: CalendarEvent) => event.id.startsWith("adding-");
   const shown = $derived(
-    events
+    known
       .filter((e) => !hidden.includes(calendarKey(e.account, e.calendar)))
       .map((e) => (drag && isDragged(e) ? shifted(drag.event, drag.days, drag.minutes) : e)),
   );
@@ -49,6 +74,7 @@
       calendars = await dockpost.calendar.calendars();
       const to = addDays(first, days.length);
       events = await dockpost.calendar.events({ from: first.toISOString(), to: to.toISOString() });
+      loaded = true;
       error = null;
     } catch (e) {
       error = errorMessage(e);
@@ -86,12 +112,12 @@
   function open(click: MouseEvent, event: CalendarEvent) {
     // The click that ends a drag; one from the keyboard has no count.
     if (dragged && click.detail) return;
-    edit(events.find((e) => e.id === event.id && e.account === event.account) ?? event);
+    edit(known.find(same(event)) ?? event);
   }
 
   function press(pointer: PointerEvent, event: CalendarEvent) {
     const calendar = calendars.find((c) => c.account === event.account && c.id === event.calendar);
-    if (pointer.button !== 0 || !calendar || calendar.readOnly) return;
+    if (pointer.button !== 0 || !calendar || calendar.readOnly || isAdding(event)) return;
     drag = { event, x: pointer.clientX, y: pointer.clientY, scrolled: scroller?.scrollTop ?? 0, active: false, days: 0, minutes: 0 };
   }
 
@@ -117,21 +143,88 @@
     void move(done.event, shifted(done.event, done.days, done.minutes));
   }
 
+  const same = (event: CalendarEvent) => (e: CalendarEvent) => e.id === event.id && e.account === event.account;
+
+  /** Shows a change at once and sends it; it goes away again if the server refuses. */
+  async function commit(change: Change, send: () => Promise<unknown>) {
+    changes = [...changes, change];
+    try {
+      await send();
+      await load();
+    } finally {
+      changes = changes.filter((c) => c !== change);
+    }
+  }
+
   /** Changes when an event is: one occurrence of a series only, as Undo brings it back. */
   async function move(from: CalendarEvent, to: CalendarEvent, undoing = false) {
-    const put = (event: CalendarEvent) => (events = events.map((e) => (e.id === event.id && e.account === event.account ? event : e)));
     const { account, id, series, calendar, title, location, description, allDay, start, end, busy } = to;
-    const timeZone = to.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-    put(to);
+    const event = { calendar, title, location, description, allDay, start, end, timeZone: to.timeZone ?? timeZone, busy };
     try {
-      const event = { calendar, title, location, description, allDay, start, end, timeZone, busy };
-      await dockpost.calendar.update({ account, id, event, scope: series ? "occurrence" : "series" });
-      if (!undoing) notify(t("toast.moved"), () => move(to, from, true));
-      await load();
+      await commit({ replaces: same(to), event: to }, async () => {
+        await dockpost.calendar.update({ account, id, event, scope: series ? "occurrence" : "series" });
+        if (!undoing) notify(t("toast.moved"), () => move(to, from, true));
+      });
     } catch (e) {
-      put(from);
       error = errorMessage(e);
     }
+  }
+
+  /** Takes what the form holds; if the server refuses, the form opens again as it was. */
+  async function save(form: Editing, { account, event: details }: { account: string; event: EventDetails }) {
+    const { event: before, scope = "series" } = form;
+    editing = refused.shift() ?? null;
+    // Of a series only this one shows the change until the server has worked out the others.
+    const event: CalendarEvent = {
+      series: null,
+      busy: true,
+      ...before,
+      id: before?.id ?? `adding-${++added}`,
+      account,
+      calendar: details.calendar,
+      title: details.title,
+      location: details.location ?? "",
+      description: details.description ?? "",
+      allDay: details.allDay ?? false,
+      start: details.start,
+      end: details.end,
+      timeZone: details.timeZone ?? null,
+    };
+    try {
+      await commit({ replaces: before ? same(before) : () => false, event }, () =>
+        before
+          ? dockpost.calendar.update({ account, id: before.id, event: { ...details, busy: before.busy }, scope: before.series ? scope : "series" })
+          : dockpost.calendar.create({ account, event: details }),
+      );
+      notify(t("toast.saved"));
+    } catch (e) {
+      const again = { ...form, error: errorMessage(e) };
+      if (editing) refused.push(again);
+      else editing = again;
+    }
+  }
+
+  /** Takes an event away at once. The server is told when Undo is no longer offered, as it could not bring back a series. */
+  // ponytail: Dockpost quitting within these seconds keeps the event; an outbox in the core if that matters.
+  function remove(event: CalendarEvent, scope: Scope) {
+    editing = refused.shift() ?? null;
+    const whole = event.series !== null && scope === "series";
+    const change: Change = { replaces: (e) => (whole ? e.account === event.account && e.series === event.series : same(event)(e)) };
+    const send = () => {
+      clearTimeout(removal?.timer);
+      removal = null;
+      commit(change, () => dockpost.calendar.remove({ account: event.account, id: event.id, scope: event.series ? scope : "series" })).catch(
+        (e) => (error = errorMessage(e)),
+      );
+    };
+    removal?.send();
+    changes = [...changes, change];
+    notify(t("toast.removed"), () => {
+      clearTimeout(removal?.timer);
+      removal = null;
+      changes = changes.filter((c) => c !== change);
+    });
+    removal = { send, timer: setTimeout(send, UNDO_MS) };
   }
 
   function edit(event: CalendarEvent) {
@@ -146,17 +239,12 @@
     create(new Date(day.getTime() + minutes * 60_000));
   }
 
-  function closed(done?: "saved" | "removed") {
-    editing = null;
-    if (!done) return;
-    notify(t(`toast.${done}`));
-    void load();
-  }
-
   function notify(text: string, undo?: () => unknown) {
+    // Without its Undo on offer, a deletion need not wait any longer.
+    removal?.send();
     toast = { text, undo };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = null), 6000);
+    toastTimer = setTimeout(() => (toast = null), UNDO_MS);
   }
 
   function undo() {
@@ -165,6 +253,7 @@
     void action?.();
   }
 
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const step = (by: number) => (anchor = addDays(anchor, by * days.length));
 
   const actions: Record<string, { key: string; run: () => unknown }> = {
@@ -254,7 +343,9 @@
 <div class="app">
   <aside aria-label={t("calendars")}>
     <h2>{t("calendars")}</h2>
-    {#if calendars.length === 0}<p class="muted">{t("noCalendars")}</p>{/if}
+    {#if !loaded && !error}
+      <div class="skeleton" aria-hidden="true"><span></span><span></span></div>
+    {:else if loaded && calendars.length === 0}<p class="muted">{t("noCalendars")}</p>{/if}
     <ul>
       {#each calendars as calendar (keyOf(calendar))}
         <li>
@@ -302,7 +393,7 @@
         {#each days as day (day.getTime())}
           <span class="cell">
             {#each allDayOn(shown, day) as event (event.id)}
-              <button class="chip" style:--color={colorOf(event)} class:dragged={isDragged(event)} onpointerdown={(e) => press(e, event)} onclick={(e) => open(e, event)}>{event.title || t("untitled")}</button>
+              <button class="chip" style:--color={colorOf(event)} class:dragged={isDragged(event)} class:adding={isAdding(event)} disabled={isAdding(event)} onpointerdown={(e) => press(e, event)} onclick={(e) => open(e, event)}>{event.title || t("untitled")}</button>
             {/each}
           </span>
         {/each}
@@ -327,6 +418,8 @@
                   style:left="calc({placed.column} / {placed.columns} * 100%)"
                   style:width="calc(100% / {placed.columns} - 4px)"
                   class:dragged={isDragged(placed.event)}
+                  class:adding={isAdding(placed.event)}
+                  disabled={isAdding(placed.event)}
                   onpointerdown={(e) => press(e, placed.event)}
                   onclick={(e) => open(e, placed.event)}
                 >
@@ -344,7 +437,9 @@
 </div>
 
 {#if editing}
-  <EventForm {dockpost} {calendars} event={editing.event} draft={editing.draft} onclose={closed} />
+  {#key editing}
+    <EventForm {calendars} {...editing} onsave={save} onremove={remove} onclose={() => (editing = refused.shift() ?? null)} />
+  {/key}
 {/if}
 {#if toast}
   <Toast>
@@ -559,6 +654,22 @@
     height: 10px;
     border-radius: 50%;
     background: #d64545;
+  }
+  .adding {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .skeleton {
+    display: grid;
+    gap: 12px;
+  }
+  .skeleton span {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--line);
+  }
+  .skeleton span:last-child {
+    width: 60%;
   }
   .muted {
     color: var(--muted);

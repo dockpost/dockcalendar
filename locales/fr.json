@@ -29,7 +29,6 @@
   "form.scope": "Appliquer à",
   "scope.occurrence": "Cet événement seulement",
   "scope.series": "Tous les événements de la série",
-  "form.saving": "Enregistrement…",
   "form.save": "Enregistrer",
   "form.cancel": "Annuler",
   "form.remove": "Supprimer",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Non accepté ({detail})",
   "toast.moved": "Événement déplacé",
   "toast.undo": "Annuler l'action",
-  "command.undo": "Agenda : annuler le déplacement d'un événement"
+  "command.undo": "Agenda : annuler l'action"
 }
