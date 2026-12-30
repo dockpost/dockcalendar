@@ -156,7 +156,7 @@
       {#if event && !readOnly}<Button type="button" variant="quiet" onclick={remove} disabled={busy}>{t("form.remove")}</Button>{/if}
       <span class="spacer"></span>
       <Button type="button" onclick={() => onclose()}>{t("form.cancel")}</Button>
-      {#if !readOnly}<Button type="submit" variant="primary" disabled={busy}>{t("form.save")}</Button>{/if}
+      {#if !readOnly}<Button type="submit" variant="primary" disabled={busy}>{t(busy ? "form.saving" : "form.save")}</Button>{/if}
     </footer>
   </form>
 </div>
