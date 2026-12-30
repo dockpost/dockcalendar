@@ -1,7 +1,7 @@
 import type { CalendarEvent } from "@dockpost/sdk";
 import { describe, expect, it } from "vitest";
 
-import { allDayOn, calendarKey, detailsOf, draftFor, endAfter, layoutDay, shifted, startOfWeek } from "./time";
+import { allDayOn, calendarKey, detailsOf, draftFor, endAfter, eventsOn, formatBefore, formatDay, layoutDay, monthDays, readDay, readTime, shifted, startOfWeek } from "./time";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
 
@@ -98,6 +98,7 @@ describe("the calendar's time logic", () => {
         start: at(14, 9).toISOString(),
         end: at(14, 10).toISOString(),
         timeZone: "Europe/Berlin",
+        reminders: [15],
         recurrence: { frequency: "weekly" },
       },
     });
@@ -105,5 +106,53 @@ describe("the calendar's time logic", () => {
     expect([holiday.date, holiday.endDate]).toEqual(["2026-12-24", "2026-12-26"]);
     expect(detailsOf(holiday, "Europe/Berlin")).toMatchObject({ event: { start: "2026-12-24", end: "2026-12-27" } });
     expect(detailsOf({ ...draft, end: "08:00" }, "Europe/Berlin")).toEqual({ invalid: "form.endBeforeStart" });
+  });
+});
+
+describe("typed times and dates", () => {
+  it("reads a time however it is typed", () => {
+    const read = (text: string, language = "de") => readTime(text, language);
+    for (const text of ["1015", "10:15", "10.15", "10 15", "10h15", "10:15 Uhr", "10:15 am"]) expect(read(text), text).toBe("10:15");
+    expect(["9", "930", "0930", "9:5"].map((text) => read(text))).toEqual(["09:00", "09:30", "09:30", "09:05"]);
+    expect(["9:30 pm", "930p", "9 p.m.", "12 am", "12:15 PM"].map((text) => read(text, "en-US"))).toEqual(["21:30", "21:30", "21:00", "00:00", "12:15"]);
+    expect(read("午後3:20", "ja")).toBe("15:20");
+    expect(["", "x", "25", "10:75", "10:15:20", "12345"].map((text) => read(text))).toEqual([null, null, null, null, null, null]);
+  });
+
+  it("reads a date in the language's order, with or without a year or month", () => {
+    const near = new Date(2026, 11, 30);
+    const read = (text: string, language = "de") => readDay(text, language, near);
+    expect(["4.3.2027", "04.03.27", "2027-03-04", "4.1.", "31"].map((text) => read(text))).toEqual(["2027-03-04", "2027-03-04", "2027-03-04", "2027-01-04", "2026-12-31"]);
+    expect(read("3/4/2027", "en-US")).toBe("2027-03-04");
+    expect(read("3/4/2027", "en-GB")).toBe("2027-04-03");
+    expect(["31.2.2027", "", "1.2.3.4", "4.13.", "4.3.22027"].map((text) => read(text))).toEqual([null, null, null, null, null]);
+    // What the field shows reads back as the same day.
+    for (const language of ["de", "en-US", "fr", "hi", "ja", "ko", "zh", "pl", "tr", "ru"]) expect(read(formatDay("2027-03-04", language), language), language).toBe("2027-03-04");
+  });
+});
+
+describe("the month", () => {
+  it("draws six weeks and lists a day's events, all-day ones first", () => {
+    const days = monthDays(at(15, 9));
+    expect([days.length, days[0], days[41]]).toEqual([42, new Date(2026, 10, 30), new Date(2027, 0, 10)]);
+    const events = [event("late", at(15, 20), at(16, 2)), event("early", at(15, 8), at(15, 9)), event("trip", "2026-12-15", "2026-12-17")];
+    expect(eventsOn(events, at(15, 0)).map((e) => e.id)).toEqual(["trip", "early", "late"]);
+    expect(eventsOn(events, at(16, 0)).map((e) => e.id)).toEqual(["trip", "late"]);
+  });
+});
+
+describe("reminders", () => {
+  it("are sent only when they changed", () => {
+    const draft = draftFor({ ...event("e", at(15, 8), at(15, 9)), reminders: [15] }, at(15, 8), "");
+    const sent = (reminders: number[]) => {
+      const result = detailsOf({ ...draft, reminders }, "Europe/Berlin", [15]);
+      return "event" in result ? result.event.reminders : null;
+    };
+    expect(sent([15])).toBeUndefined();
+    expect(sent([])).toEqual([]);
+  });
+
+  it("are written in the largest unit", () => {
+    expect([15, 90, 120, 1440, 10_080].map((m) => formatBefore(m, "en"))).toEqual(["15 minutes", "90 minutes", "2 hours", "1 day", "1 week"]);
   });
 });

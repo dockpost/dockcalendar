@@ -20,6 +20,15 @@ export function startOfWeek(date: Date): Date {
   return addDays(day, -((day.getDay() + 6) % 7));
 }
 
+/** The first day of the month `months` after that of `date`. */
+export const addMonths = (date: Date, months: number) => new Date(date.getFullYear(), date.getMonth() + months, 1);
+
+/** The six weeks a month is drawn in, however many days it has. */
+export function monthDays(date: Date): Date[] {
+  const first = startOfWeek(addMonths(date, 0));
+  return Array.from({ length: 42 }, (_, i) => addDays(first, i));
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A local date as `2026-12-24`. */
@@ -60,6 +69,17 @@ export function allDayOn(events: CalendarEvent[], day: Date): CalendarEvent[] {
     const { start, end } = bounds(event);
     return start <= day && end > day;
   });
+}
+
+/** Everything on `day`: what lasts all day first, then by start. */
+export function eventsOn(events: CalendarEvent[], day: Date): CalendarEvent[] {
+  const end = addDays(day, 1);
+  const timed = events
+    .filter((event) => !event.allDay)
+    .map((event) => ({ event, ...bounds(event) }))
+    .filter((e) => e.start < end && (e.end > day || (e.end.getTime() === e.start.getTime() && e.start >= day)))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  return [...allDayOn(events, day), ...timed.map((e) => e.event)];
 }
 
 /** A timed event's part on one day: minutes from midnight, and its column among overlaps. */
@@ -134,7 +154,12 @@ export interface Draft {
   location: string;
   description: string;
   repeat: "" | Recurrence["frequency"];
+  /** Minutes before the start. */
+  reminders: number[];
 }
+
+/** What a new event reminds of. */
+export const usualReminders = (allDay: boolean) => (allDay ? [] : [15]);
 
 /** The form for an existing event, or for a new hour-long one at `slot`. */
 export function draftFor(event: CalendarEvent | null, slot: Date, calendar: string): Draft {
@@ -151,6 +176,7 @@ export function draftFor(event: CalendarEvent | null, slot: Date, calendar: stri
       location: "",
       description: "",
       repeat: "",
+      reminders: usualReminders(false),
     };
   }
   const { start, end } = bounds(event);
@@ -166,6 +192,7 @@ export function draftFor(event: CalendarEvent | null, slot: Date, calendar: stri
     location: event.location,
     description: event.description,
     repeat: "",
+    reminders: event.reminders ?? [],
   };
 }
 
@@ -181,8 +208,11 @@ export function endAfter(was: Pick<Draft, "date" | "start">, draft: Draft): Pick
   return { endDate: isoDate(moved), end: isoTime(moved) };
 }
 
-/** The form as the core takes it, or the key of what is wrong with it. */
-export function detailsOf(draft: Draft, timeZone: string): { account: string; event: EventDetails } | { invalid: string } {
+/**
+ * The form as the core takes it, or the key of what is wrong with it. Reminders that are the same
+ * as `before` are left out, so that the server keeps what it has.
+ */
+export function detailsOf(draft: Draft, timeZone: string, before?: number[]): { account: string; event: EventDetails } | { invalid: string } {
   const { account, id } = parseCalendarKey(draft.calendar);
   let start: string;
   let end: string;
@@ -208,6 +238,65 @@ export function detailsOf(draft: Draft, timeZone: string): { account: string; ev
     end,
     timeZone,
   };
+  if (before === undefined || String(before) !== String(draft.reminders)) event.reminders = [...draft.reminders];
   if (draft.repeat) event.recurrence = { frequency: draft.repeat };
   return { account, event };
+}
+
+/** A time of day such as `09:30` as the language writes it. */
+export const formatTime = (time: string, language: string) =>
+  new Date(`2000-01-01T${time}`).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" });
+
+/** A date such as `2026-12-24` as the language writes it in numbers, with its weekday. */
+export const formatDay = (date: string, language: string) =>
+  parseDate(date).toLocaleDateString(language, { weekday: "short", day: "numeric", month: "numeric", year: "numeric" });
+
+/** What someone typed for a time of day, as `09:30`: "930", "9.30", "9", "9:30 pm"; null if it is none. */
+export function readTime(text: string, language: string): string | null {
+  const [, hours, minutes = "0"] = /^\D*(\d{1,2})(\d{2})\D*$/.exec(text) ?? /^\D*(\d{1,2})(?:\D+(\d{1,2}))?\D*$/.exec(text) ?? [];
+  if (!hours) return null;
+  const half = (hour: number) =>
+    new Intl.DateTimeFormat(language, { hour: "numeric", hour12: true }).formatToParts(new Date(2000, 0, 1, hour)).find((p) => p.type === "dayPeriod")?.value ?? "";
+  const plain = (s: string) => s.toLowerCase().replace(/[.\s]/g, "");
+  const said = plain(text.replace(/\d+/g, " "));
+  const is = (latin: RegExp, hour: number) => latin.test(said) || (half(hour) !== "" && said.includes(plain(half(hour))));
+  let hour = Number(hours);
+  if (hour <= 12 && is(/^:?pm?$/, 21)) hour = (hour % 12) + 12;
+  else if (hour === 12 && is(/^:?am?$/, 9)) hour = 0;
+  return hour < 24 && Number(minutes) < 60 ? `${pad(hour)}:${pad(Number(minutes))}` : null;
+}
+
+/**
+ * What someone typed for a day, as `2026-12-24`, in the order the language writes numbers; null
+ * if it is none. Without a month it is one of `near`'s; without a year the closest to `near`.
+ */
+export function readDay(text: string, language: string, near: Date): string | null {
+  const numbers = text.match(/\d+/g) ?? [];
+  const order = new Intl.DateTimeFormat(language, { day: "numeric", month: "numeric", year: "numeric" })
+    .formatToParts(near)
+    .flatMap((p) => (p.type === "day" || p.type === "month" || p.type === "year" ? [p.type] : []));
+  const parts =
+    numbers.length === 1 ? ["day"] : numbers.length === 2 ? order.filter((p) => p !== "year") : numbers[0]?.length === 4 ? ["year", "month", "day"] : order;
+  if (numbers.length < 1 || numbers.length > 3) return null;
+  const get = (part: string) => (parts.includes(part) ? Number(numbers[parts.indexOf(part)]) : null);
+  const day = get("day")!;
+  const month = get("month") ?? near.getMonth() + 1;
+  let year = get("year");
+  if (year !== null && year < 100) year += 2000;
+  if (year === null) {
+    const distance = (y: number) => Math.abs(new Date(y, month - 1, day).getTime() - near.getTime());
+    const now = near.getFullYear();
+    year = [now, now + 1, now - 1].reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  }
+  const date = new Date(year, month - 1, day);
+  return year >= 1000 && year < 10_000 && date.getMonth() === month - 1 && date.getDate() === day ? isoDate(date) : null;
+}
+
+/** How long before an event a reminder comes, in the largest unit that fits. */
+export function formatBefore(minutes: number, language: string): string {
+  const units = [["week", 10_080], ["day", 1440], ["hour", 60], ["minute", 1]] as const;
+  const [unit, size] = units.find(([, size]) => minutes >= size && minutes % size === 0) ?? units[3];
+  // Written out, these languages would need another case after "before".
+  const unitDisplay = /^(pl|ru)/.test(language) ? "short" : "long";
+  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay }).format(minutes / size);
 }

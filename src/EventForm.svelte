@@ -3,8 +3,9 @@
   import type { Calendar, CalendarEvent, EventDetails, Scope } from "@dockpost/sdk";
   import { onMount } from "svelte";
 
-  import { t } from "./i18n.svelte";
-  import { calendarKey, detailsOf, type Draft, endAfter } from "./time";
+  import { locale, t } from "./i18n.svelte";
+  import { calendarKey, detailsOf, type Draft, endAfter, formatBefore, formatTime, usualReminders } from "./time";
+  import When from "./When.svelte";
 
   let {
     calendars,
@@ -39,11 +40,32 @@
   let error: string | null = $state(reason ?? null);
   let titleInput: HTMLInputElement | undefined = $state();
 
+  /** How long before a timed and an all-day event a reminder can come, which starts at midnight. */
+  const TIMED = [[], [0], [5], [10], [15], [30], [60], [120], [1440]];
+  const ALL_DAY = [[], [360], [900], [10_080]];
+  // What an event has beyond these is offered too, so that saving does not lose it.
+  // svelte-ignore state_referenced_locally
+  const kept = initial.reminders;
+  const choices = $derived.by(() => {
+    const usual = draft.allDay ? ALL_DAY : TIMED;
+    return usual.some((c) => String(c) === String(kept)) || (!event && draft.allDay) ? usual : [...usual, kept];
+  });
+  const reminds = $derived(calendars.find((c) => calendarKey(c.account, c.id) === draft.calendar)?.reminders === true);
+
   const writable = $derived(calendars.filter((c) => !c.readOnly));
   const readOnly = $derived(
     event !== null && calendars.find((c) => calendarKey(c.account, c.id) === draft.calendar)?.readOnly !== false,
   );
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  function reminderText(minutes: number): string {
+    if (draft.allDay && minutes > 0 && minutes < 1440) {
+      const left = 1440 - minutes;
+      const time = [left / 60, left % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+      return t("reminder.dayBefore", { time: formatTime(time, locale()) });
+    }
+    return minutes ? t("reminder.before", { time: formatBefore(minutes, locale()) }) : t("reminder.atStart");
+  }
 
   /** Keeps the event as long as it was while its start changes. */
   function startMoved() {
@@ -55,9 +77,12 @@
 
   function save(submit: SubmitEvent) {
     submit.preventDefault();
-    const result = detailsOf(draft, timeZone);
+    const result = detailsOf(draft, timeZone, event?.reminders);
     if ("invalid" in result) error = t(result.invalid);
-    else onsave({ event, draft: $state.snapshot(draft), scope }, result);
+    else {
+      if (!reminds) delete result.event.reminders;
+      onsave({ event, draft: $state.snapshot(draft), scope }, result);
+    }
   }
 
   function onkeydown(key: KeyboardEvent) {
@@ -84,24 +109,35 @@
     </label>
 
     <label class="check">
-      <input type="checkbox" bind:checked={draft.allDay} disabled={readOnly} />
+      <input type="checkbox" bind:checked={draft.allDay} onchange={() => event || (draft.reminders = usualReminders(draft.allDay))} disabled={readOnly} />
       <span>{t("form.allDay")}</span>
     </label>
 
-    <label>
+    <div class="field" role="group" aria-label={t("form.starts")}>
       <span>{t("form.starts")}</span>
       <span class="when">
-        <input type="date" bind:value={draft.date} oninput={startMoved} required disabled={readOnly} />
-        {#if !draft.allDay}<input type="time" bind:value={draft.start} oninput={startMoved} required disabled={readOnly} />{/if}
+        <When kind="date" bind:value={draft.date} label={t("form.date")} onpick={startMoved} disabled={readOnly} />
+        {#if !draft.allDay}<When kind="time" bind:value={draft.start} label={t("form.time")} onpick={startMoved} disabled={readOnly} />{/if}
       </span>
-    </label>
-    <label>
+    </div>
+    <div class="field" role="group" aria-label={t("form.ends")}>
       <span>{t("form.ends")}</span>
       <span class="when">
-        <input type="date" bind:value={draft.endDate} required disabled={readOnly} />
-        {#if !draft.allDay}<input type="time" bind:value={draft.end} required disabled={readOnly} />{/if}
+        <When kind="date" bind:value={draft.endDate} label={t("form.date")} disabled={readOnly} />
+        {#if !draft.allDay}<When kind="time" bind:value={draft.end} label={t("form.time")} disabled={readOnly} />{/if}
       </span>
-    </label>
+    </div>
+
+    {#if reminds}
+      <label>
+        <span>{t("form.reminder")}</span>
+        <select value={String(draft.reminders)} onchange={(e) => (draft.reminders = choices.find((c) => String(c) === e.currentTarget.value) ?? [])} disabled={readOnly}>
+          {#each choices as choice (String(choice))}
+            <option value={String(choice)}>{choice.length ? choice.map(reminderText).join(", ") : t("reminder.none")}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
 
     {#if !event}
       <label>
@@ -157,19 +193,22 @@
     max-height: calc(100vh - 32px);
     overflow: auto;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 20px;
     border-radius: var(--radius);
     background: var(--paper);
     box-shadow: var(--shadow);
   }
-  label {
+  label,
+  .field {
     display: grid;
-    grid-template-columns: 90px 1fr;
+    grid-template-columns: 90px minmax(0, 1fr);
     align-items: center;
     gap: 10px;
   }
-  label > span:first-child {
+  label > span:first-child,
+  .field > span:first-child {
     color: var(--muted);
   }
   .check {
@@ -194,9 +233,6 @@
     border-radius: 8px;
     padding: 5px 8px;
     min-width: 0;
-  }
-  .when input {
-    flex: 1;
   }
   input[type="checkbox"],
   input[type="radio"] {
