@@ -29,7 +29,6 @@
   "form.scope": "应用于",
   "scope.occurrence": "仅此日程",
   "scope.series": "系列中的所有日程",
-  "form.saving": "正在保存…",
   "form.save": "保存",
   "form.cancel": "取消",
   "form.remove": "删除",
@@ -57,5 +56,5 @@
   "error.invalid-params": "未被接受 ({detail})",
   "toast.moved": "日程已移动",
   "toast.undo": "撤销",
-  "command.undo": "日历：撤销移动日程"
+  "command.undo": "日历：撤销"
 }

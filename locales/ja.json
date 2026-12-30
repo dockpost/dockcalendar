@@ -29,7 +29,6 @@
   "form.scope": "適用対象",
   "scope.occurrence": "この予定のみ",
   "scope.series": "繰り返しのすべての予定",
-  "form.saving": "保存中…",
   "form.save": "保存",
   "form.cancel": "キャンセル",
   "form.remove": "削除",
@@ -57,5 +56,5 @@
   "error.invalid-params": "受け付けられませんでした ({detail})",
   "toast.moved": "予定を移動しました",
   "toast.undo": "元に戻す",
-  "command.undo": "カレンダー: 予定の移動を元に戻す"
+  "command.undo": "カレンダー: 元に戻す"
 }

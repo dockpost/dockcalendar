@@ -29,7 +29,6 @@
   "form.scope": "Применить к",
   "scope.occurrence": "Только это событие",
   "scope.series": "Все события серии",
-  "form.saving": "Сохранение…",
   "form.save": "Сохранить",
   "form.cancel": "Отмена",
   "form.remove": "Удалить",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Не принято ({detail})",
   "toast.moved": "Событие перемещено",
   "toast.undo": "Отменить действие",
-  "command.undo": "Календарь: отменить перемещение события"
+  "command.undo": "Календарь: отменить действие"
 }

@@ -29,7 +29,6 @@
   "form.scope": "Toepassen op",
   "scope.occurrence": "Alleen deze afspraak",
   "scope.series": "Alle afspraken in de reeks",
-  "form.saving": "Opslaan…",
   "form.save": "Opslaan",
   "form.cancel": "Annuleren",
   "form.remove": "Verwijderen",
@@ -57,5 +56,5 @@
   "error.invalid-params": "Niet geaccepteerd ({detail})",
   "toast.moved": "Afspraak verplaatst",
   "toast.undo": "Ongedaan maken",
-  "command.undo": "Agenda: verplaatsen van een afspraak ongedaan maken"
+  "command.undo": "Agenda: ongedaan maken"
 }
