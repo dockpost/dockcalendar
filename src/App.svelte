@@ -4,8 +4,8 @@
   import { onMount } from "svelte";
 
   import EventForm from "./EventForm.svelte";
-  import { errorMessage, lang, t } from "./i18n.svelte";
-  import { addDays, allDayOn, bounds, calendarKey, type Draft, draftFor, layoutDay, shifted, startOfDay, startOfWeek } from "./time";
+  import { errorMessage, locale, t } from "./i18n.svelte";
+  import { addDays, addMonths, allDayOn, bounds, calendarKey, type Draft, draftFor, eventsOn, layoutDay, monthDays, shifted, startOfDay, startOfWeek } from "./time";
 
   let { dockpost }: { dockpost: Dockpost } = $props();
 
@@ -30,7 +30,7 @@
   /** Sends the last deletion, which Undo can still stop. */
   let removal: { send: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
   let hidden: string[] = $state([]);
-  let mode = $state<"day" | "week">("week");
+  let mode = $state<"day" | "week" | "month">("week");
   let anchor = $state(startOfDay(new Date()));
   let now = $state(new Date());
   let error: string | null = $state(null);
@@ -54,8 +54,16 @@
   let pressed: EventTarget | null = null;
   let dragged = false;
 
-  const first = $derived(mode === "week" ? startOfWeek(anchor) : anchor);
-  const days = $derived(Array.from({ length: mode === "week" ? 7 : 1 }, (_, i) => addDays(first, i)));
+  /** The height of the month, which says how many events a day has room for. */
+  let monthHeight = $state(0);
+  const room = $derived(Math.max(1, Math.floor((monthHeight / 6 - 30) / 21)));
+
+  const days = $derived.by(() => {
+    if (mode === "month") return monthDays(anchor);
+    const first = mode === "week" ? startOfWeek(anchor) : anchor;
+    return Array.from({ length: mode === "week" ? 7 : 1 }, (_, i) => addDays(first, i));
+  });
+  const first = $derived(days[0]!);
   const keyOf = (c: { account: string; id?: string; calendar?: string }) => calendarKey(c.account, c.id ?? c.calendar ?? "");
   const colors = $derived(new Map(calendars.map((c, i) => [keyOf(c), c.color ?? PALETTE[i % PALETTE.length]!])));
   const isDragged = (event: CalendarEvent) => Boolean(drag?.active && drag.event.id === event.id && drag.event.account === event.account);
@@ -80,6 +88,9 @@
       error = errorMessage(e);
     }
   }
+
+  // Also when the month makes way for the week.
+  $effect(() => scroller?.scrollTo({ top: 7 * HOUR }));
 
   $effect(() => {
     void first;
@@ -131,9 +142,10 @@
       // The grid, not the event: that one is drawn anew in the day it is over.
       grid.setPointerCapture(pointer.pointerId);
     }
-    const column = grid.querySelector(".column")?.getBoundingClientRect().width || 1;
-    drag.days = days.length > 1 ? Math.round(x / column) : 0;
-    drag.minutes = drag.event.allDay ? 0 : Math.round(((y / HOUR) * 60) / 15) * 15;
+    const { width = 1, height = 1 } = grid.querySelector(".column, .date")?.getBoundingClientRect() ?? {};
+    drag.days = days.length > 1 ? Math.round(x / width) : 0;
+    if (mode === "month") drag.days += 7 * Math.round(y / height);
+    drag.minutes = mode === "month" || drag.event.allDay ? 0 : Math.round(((y / HOUR) * 60) / 15) * 15;
   }
 
   function drop() {
@@ -189,6 +201,7 @@
       start: details.start,
       end: details.end,
       timeZone: details.timeZone ?? null,
+      reminders: details.reminders ?? before?.reminders,
     };
     try {
       await commit({ replaces: before ? same(before) : () => false, event }, () =>
@@ -239,6 +252,19 @@
     create(new Date(day.getTime() + minutes * 60_000));
   }
 
+  /** The same in the month, for the morning. */
+  function pickDate(click: MouseEvent, day: Date) {
+    if (click.target !== click.currentTarget || pressed !== click.currentTarget) return;
+    const morning = new Date(day);
+    morning.setHours(9);
+    create(morning);
+  }
+
+  function showDay(day: Date) {
+    anchor = day;
+    mode = "day";
+  }
+
   function notify(text: string, undo?: () => unknown) {
     // Without its Undo on offer, a deletion need not wait any longer.
     removal?.send();
@@ -254,7 +280,7 @@
   }
 
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const step = (by: number) => (anchor = addDays(anchor, by * days.length));
+  const step = (by: number) => (anchor = mode === "month" ? addMonths(anchor, by) : addDays(anchor, by * days.length));
 
   const actions: Record<string, { key: string; run: () => unknown }> = {
     today: { key: "T", run: () => (anchor = startOfDay(new Date())) },
@@ -263,6 +289,7 @@
     new: { key: "N", run: () => create() },
     day: { key: "D", run: () => (mode = "day") },
     week: { key: "W", run: () => (mode = "week") },
+    month: { key: "M", run: () => (mode = "month") },
     undo: { key: "Z", run: undo },
   };
   const keys: Record<string, string> = { ArrowLeft: "previous", ArrowRight: "next" };
@@ -307,7 +334,6 @@
       edit(event);
     });
     const clock = setInterval(() => (now = new Date()), 60_000);
-    scroller?.scrollTo({ top: 7 * HOUR });
     return () => {
       offShow();
       offLanguage();
@@ -321,12 +347,12 @@
   const isToday = (day: Date) => day.getTime() === startOfDay(now).getTime();
   const nowTop = $derived(((now.getTime() - startOfDay(now).getTime()) / 3_600_000) * HOUR);
   const title = $derived(
-    first.toLocaleDateString(lang.current, mode === "day" ? { dateStyle: "full" } : { month: "long", year: "numeric" }),
+    (mode === "month" ? anchor : first).toLocaleDateString(locale(), mode === "day" ? { dateStyle: "full" } : { month: "long", year: "numeric" }),
   );
   const hourLabel = (hour: number) =>
-    new Date(2000, 0, 1, hour).toLocaleTimeString(lang.current, { hour: "numeric", minute: "2-digit" });
+    new Date(2000, 0, 1, hour).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   const timeLabel = (event: CalendarEvent) =>
-    bounds(event).start.toLocaleTimeString(lang.current, { hour: "numeric", minute: "2-digit" });
+    bounds(event).start.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 </script>
 
 <svelte:window
@@ -373,17 +399,44 @@
       <span class="modes" role="group">
         <Button variant={mode === "day" ? "primary" : "default"} onclick={() => (mode = "day")} title="{t('view.day')} (D)">{t("view.day")}</Button>
         <Button variant={mode === "week" ? "primary" : "default"} onclick={() => (mode = "week")} title="{t('view.week')} (W)">{t("view.week")}</Button>
+        <Button variant={mode === "month" ? "primary" : "default"} onclick={() => (mode = "month")} title="{t('view.month')} (M)">{t("view.month")}</Button>
       </span>
       <Button variant="primary" onclick={() => create()} title="{t('newEvent')} (N)">{t("newEvent")}</Button>
     </header>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
+    {#if mode === "month"}
+      <div class="grid" class:dragging={drag?.active} bind:this={grid} aria-label={t("grid")}>
+        <div class="week heads">
+          {#each days.slice(0, 7) as day (day.getTime())}
+            <span class="head">{day.toLocaleDateString(locale(), { weekday: "short" })}</span>
+          {/each}
+        </div>
+        <div class="week dates" bind:clientHeight={monthHeight}>
+          {#each days as day (day.getTime())}
+            {@const all = eventsOn(shown, day)}
+            {@const some = all.length > room ? all.slice(0, room - 1) : all}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div class="date" class:other={day.getMonth() !== anchor.getMonth()} onclick={(click) => pickDate(click, day)}>
+              <button class="number" class:today={isToday(day)} aria-label={day.toLocaleDateString(locale(), { dateStyle: "full" })} onclick={() => showDay(day)}>{day.getDate()}</button>
+              {#each some as event (event.account + event.id)}
+                <button class="chip" class:timed={!event.allDay} class:free={!event.busy} style:--color={colorOf(event)} class:dragged={isDragged(event)} class:adding={isAdding(event)} disabled={isAdding(event)} onpointerdown={(e) => press(e, event)} onclick={(e) => open(e, event)}>
+                  {#if !event.allDay && bounds(event).start >= day}<span>{timeLabel(event)}</span>{/if}
+                  {event.title || t("untitled")}
+                </button>
+              {/each}
+              {#if some.length < all.length}<button class="more" onclick={() => showDay(day)}>{t("month.more", { count: String(all.length - some.length) })}</button>{/if}
+            </div>
+          {/each}
+        </div>
+      </div>
+    {:else}
     <div class="grid" class:dragging={drag?.active} bind:this={grid} style:--days={days.length} style:--hour="{HOUR}px" aria-label={t("grid")}>
       <div class="row heads">
         <span class="gutter"></span>
         {#each days as day (day.getTime())}
           <span class="head" class:today={isToday(day)}>
-            {day.toLocaleDateString(lang.current, { weekday: "short" })}
+            {day.toLocaleDateString(locale(), { weekday: "short" })}
             <strong>{day.getDate()}</strong>
           </span>
         {/each}
@@ -433,6 +486,7 @@
         </div>
       </div>
     </div>
+    {/if}
   </section>
 </div>
 
@@ -658,6 +712,71 @@
   .adding {
     opacity: 0.6;
     cursor: default;
+  }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .dates {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+  }
+  .date {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px;
+    overflow: hidden;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .date {
+    background: var(--surface);
+  }
+  .date.other {
+    background: var(--paper);
+  }
+  .number,
+  .more {
+    align-self: start;
+    border: 0;
+    border-radius: 6px;
+    padding: 1px 6px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .number:hover,
+  .more:hover {
+    background: var(--line);
+  }
+  .other .number,
+  .more {
+    color: var(--muted);
+  }
+  .number.today {
+    background: var(--accent);
+    color: var(--paper);
+  }
+  .date .chip {
+    flex: none;
+    height: 19px;
+    padding: 0 6px;
+  }
+  .chip.timed {
+    background: none;
+  }
+  .chip.timed:hover {
+    background: color-mix(in srgb, var(--color) 16%, var(--paper));
+  }
+  .chip.free {
+    border-left-style: dashed;
+  }
+  .chip span {
+    color: var(--muted);
   }
   .skeleton {
     display: grid;

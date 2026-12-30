@@ -1,10 +1,11 @@
 # Dockcalendar
 
 The calendar view of [Dockpost](https://github.com/dockpost/dockpost), the open-source,
-add-on based mail client: day and week view with an all-day row, overlapping events side
-by side and the current time; the calendars of every account shown or hidden; creating,
-editing and removing events, one occurrence or the whole series; dragging an event to
-another time or day, with undo; keyboard shortcuts (T, J/K, N, D, W, Z).
+add-on based mail client: day, week and month view, with an all-day row, overlapping events
+side by side and the current time; the calendars of every account shown or hidden; creating,
+editing and removing events, one occurrence or the whole series; dates and times typed the way
+you write them ("930", "4.3.") or picked; reminders, which Dockpost shows as notifications;
+dragging an event to another time or day, with undo; keyboard shortcuts (T, J/K, N, D, W, M, Z).
 
 It fills Dockpost's `calendar.view` slot as add-on `dockpost.calendar`, and talks to
 Dockpost only through the public [SDK](https://www.npmjs.com/package/@dockpost/sdk) and

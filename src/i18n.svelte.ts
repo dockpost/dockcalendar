@@ -14,3 +14,6 @@ export const t = (key: string, params?: Record<string, string | number>) => tran
 
 /** What to show for a failed call, translated where the code is known. */
 export const errorMessage = (error: unknown) => errorText(t, error);
+
+/** For dates and times: the system's region where it speaks the view's language, such as `en-GB`. */
+export const locale = () => (navigator.language.split("-")[0] === lang.current.split("-")[0] ? navigator.language : lang.current);
