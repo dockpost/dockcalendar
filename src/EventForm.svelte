@@ -81,6 +81,7 @@
     if ("invalid" in result) error = t(result.invalid);
     else {
       if (!reminds) delete result.event.reminders;
+      if (event?.series && scope === "occurrence") delete result.event.recurrence;
       onsave({ event, draft: $state.snapshot(draft), scope }, result);
     }
   }
@@ -139,12 +140,13 @@
       </label>
     {/if}
 
-    {#if !event}
+    <!-- One occurrence repeats as its series does. -->
+    {#if !event?.series || scope === "series"}
       <label>
         <span>{t("form.repeat")}</span>
-        <select bind:value={draft.repeat}>
+        <select bind:value={draft.repeat} disabled={readOnly}>
           {#each ["", "daily", "weekly", "monthly", "yearly"] as repeat (repeat)}
-            <option value={repeat}>{t(`repeat.${repeat || "none"}`)}</option>
+            <option value={repeat}>{t(`repeat.${repeat || (event?.series ? "same" : "none")}`)}</option>
           {/each}
         </select>
       </label>

@@ -31,6 +31,7 @@
   "form.description": "备注",
   "form.repeat": "重复",
   "repeat.none": "从不",
+  "repeat.same": "保持不变",
   "repeat.daily": "每天",
   "repeat.weekly": "每周",
   "repeat.monthly": "每月",

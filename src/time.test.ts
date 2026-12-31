@@ -1,7 +1,7 @@
 import type { CalendarEvent } from "@dockpost/sdk";
 import { describe, expect, it } from "vitest";
 
-import { allDayOn, calendarKey, detailsOf, draftFor, endAfter, eventsOn, formatBefore, formatDay, layoutDay, monthDays, readDay, readTime, shifted, startOfWeek } from "./time";
+import { allDayOn, calendarKey, detailsOf, draftAt, draftFor, endAfter, eventsOn, formatBefore, formatDay, layoutDay, mentionedTime, monthDays, readDay, readTime, shifted, startOfWeek } from "./time";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute);
 
@@ -128,6 +128,38 @@ describe("typed times and dates", () => {
     expect(["31.2.2027", "", "1.2.3.4", "4.13.", "4.3.22027"].map((text) => read(text))).toEqual([null, null, null, null, null]);
     // What the field shows reads back as the same day.
     for (const language of ["de", "en-US", "fr", "hi", "ja", "ko", "zh", "pl", "tr", "ru"]) expect(read(formatDay("2027-03-04", language), language), language).toBe("2027-03-04");
+  });
+});
+
+describe("a message's date", () => {
+  const near = new Date(2026, 11, 30, 15);
+  const read = (text: string, language = "en-US") => {
+    const found = mentionedTime(text, language, near);
+    return found && [found.date, found.time];
+  };
+
+  it("is found with its time, in numbers or with the month's name", () => {
+    expect(read("Dinner on January 5 at 7:30 pm?")).toEqual(["2027-01-05", "19:30"]);
+    expect(read("See you on the 5th of March, 2027.")).toEqual(["2027-03-05", null]);
+    expect(read("Invoice 1/15/2027, 10:00")).toEqual(["2027-01-15", "10:00"]);
+    expect(read("Termin am 24.1. um 9 Uhr", "de")).toEqual(["2027-01-24", "09:00"]);
+    expect(read("Am 3. März 2027, 14:15 Uhr", "de")).toEqual(["2027-03-03", "14:15"]);
+    expect(read("Am 03.02.2027", "de")).toEqual(["2027-02-03", null]);
+    expect(read("le 14 février à 20 h", "fr")).toEqual(["2027-02-14", "20:00"]);
+    expect(read("12 stycznia 2027", "pl")).toEqual(["2027-01-12", null]);
+    expect(read("1月8日 15:00", "ja")).toEqual(["2027-01-08", "15:00"]);
+    expect(read("starts 2027-02-01")).toEqual(["2027-02-01", null]);
+  });
+
+  it("is one to come, and nothing that only looks like one", () => {
+    expect(read("Sent on December 1, due January 9")).toEqual(["2027-01-09", null]);
+    expect(["Version 1.5 is 3/4 done", "Call 030 12345", "May I ask?", "192.168.1.10", "12/01/2026"].map((text) => read(text))).toEqual([null, null, null, null, null]);
+  });
+
+  it("fills a new event's form", () => {
+    const draft = draftFor(null, near, "");
+    expect(draftAt(draft, { date: "2027-01-05", time: "23:30" })).toMatchObject({ allDay: false, date: "2027-01-05", start: "23:30", endDate: "2027-01-06", end: "00:30" });
+    expect(draftAt(draft, { date: "2027-01-05", time: null })).toMatchObject({ allDay: true, date: "2027-01-05", endDate: "2027-01-05", reminders: [] });
   });
 });
 

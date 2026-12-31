@@ -292,6 +292,57 @@ export function readDay(text: string, language: string, near: Date): string | nu
   return year >= 1000 && year < 10_000 && date.getMonth() === month - 1 && date.getDate() === day ? isoDate(date) : null;
 }
 
+/**
+ * The first day from `near` on that a message names, and the time of day next to it: written in
+ * numbers in the language's order, or with the month's name in this language or English.
+ */
+export function mentionedTime(text: string, language: string, near: Date): { date: string; time: string | null } | null {
+  const months = new Map<string, number>();
+  for (const tag of [language, "en"]) {
+    for (let month = 0; month < 12; month++) {
+      for (const style of ["long", "short"] as const) {
+        // With a day, as some languages decline the month then.
+        const parts = new Intl.DateTimeFormat(tag, { day: "numeric", month: style }).formatToParts(new Date(2000, month, 1));
+        const name = parts.find((p) => p.type === "month")!.value.toLowerCase().replace(/\.$/, "");
+        if (/^\p{L}{3,}$/u.test(name)) months.set(name, month);
+      }
+    }
+  }
+  const name = `(?<name>${[...months.keys()].sort((a, b) => b.length - a.length).join("|")})\\.?`;
+  const year = "(?:,?\\s+(?:de\\s+)?(?<year>\\d{4}))?";
+  const patterns = [
+    "\\d{4}-\\d{2}-\\d{2}",
+    // Without a year only as "24.12.": 1.5 and 3/4 are mostly something else.
+    "\\d{1,2}([./])\\d{1,2}\\1(?:\\d{4}|\\d{2})|\\d{1,2}\\.\\d{1,2}\\.",
+    `(?<day>\\d{1,2})(?:\\.|st|nd|rd|th|er)?\\s+(?:de\\s+|of\\s+)?${name}${year}`,
+    `${name}\\s+(?<day>\\d{1,2})(?:st|nd|rd|th)?${year}`,
+    "(?:\\d{4}\\s?[年년]\\s?)?\\d{1,2}\\s?[月월]\\s?\\d{1,2}\\s?[日일]",
+  ];
+  const today = isoDate(near);
+  const found = patterns.flatMap((pattern) =>
+    [...text.matchAll(new RegExp(`(?<![\\p{L}\\d.,/-])(?:${pattern})(?![\\p{L}\\d])`, "giu"))].flatMap((match) => {
+      const { day, name, year } = match.groups ?? {};
+      const month = name && months.get(name.toLowerCase())! + 1;
+      const written = month ? [...(year ? [year] : []), month, day] : (match[0].match(/\d+/g) ?? []);
+      // With a name or in East Asia the month comes first, which "en-US" and a leading year both say.
+      const order = month || /[月월]/.test(match[0]) ? "en-US" : language;
+      const date = readDay(written.join("/"), order, near);
+      return date && date >= today ? [{ at: match.index, end: match.index + match[0].length, date }] : [];
+    }),
+  );
+  const first = found.sort((a, b) => a.at - b.at)[0];
+  if (!first) return null;
+  const time = /(?<![\p{L}\d.,:])(?:\d{1,2}:\d{2}(?:\s?[ap]\.?m\b)?|\d{1,2}\s?(?:[ap]\.?m\b|Uhr|h\b|時|시|点))/iu.exec(text.slice(first.end, first.end + 40));
+  return { date: first.date, time: time && readTime(time[0], language) };
+}
+
+/** A new event's form for what a message names: at that time for an hour, or all day. */
+export function draftAt(draft: Draft, { date, time }: { date: string; time: string | null }): Draft {
+  if (!time) return { ...draft, allDay: true, date, endDate: date, reminders: usualReminders(true) };
+  const end = new Date(new Date(`${date}T${time}`).getTime() + 3_600_000);
+  return { ...draft, date, start: time, endDate: isoDate(end), end: isoTime(end) };
+}
+
 /** How long before an event a reminder comes, in the largest unit that fits. */
 export function formatBefore(minutes: number, language: string): string {
   const units = [["week", 10_080], ["day", 1440], ["hour", 60], ["minute", 1]] as const;

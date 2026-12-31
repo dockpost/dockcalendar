@@ -31,6 +31,7 @@
   "form.description": "Заметки",
   "form.repeat": "Повтор",
   "repeat.none": "Никогда",
+  "repeat.same": "Как раньше",
   "repeat.daily": "Каждый день",
   "repeat.weekly": "Каждую неделю",
   "repeat.monthly": "Каждый месяц",
