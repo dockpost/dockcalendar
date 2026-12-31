@@ -1,5 +1,5 @@
 id          = "dockpost.calendar"
-version     = "0.5.0"
+version     = "0.6.0"
 key         = "RWRtZuvlVrvlvGNoqGd7gfbGBwNwriiML3CuRaXeGEVFcNRLtU1bTzUP"
 provides    = ["calendar.view"]
 requires    = ["calendar.store ^1"]

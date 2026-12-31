@@ -31,6 +31,7 @@
   "form.description": "メモ",
   "form.repeat": "繰り返し",
   "repeat.none": "なし",
+  "repeat.same": "これまでどおり",
   "repeat.daily": "毎日",
   "repeat.weekly": "毎週",
   "repeat.monthly": "毎月",

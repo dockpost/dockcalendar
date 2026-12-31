@@ -31,6 +31,7 @@
   "form.description": "Notes",
   "form.repeat": "Répétition",
   "repeat.none": "Jamais",
+  "repeat.same": "Comme avant",
   "repeat.daily": "Tous les jours",
   "repeat.weekly": "Toutes les semaines",
   "repeat.monthly": "Tous les mois",

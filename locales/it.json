@@ -31,6 +31,7 @@
   "form.description": "Note",
   "form.repeat": "Ripetizione",
   "repeat.none": "Mai",
+  "repeat.same": "Come prima",
   "repeat.daily": "Ogni giorno",
   "repeat.weekly": "Ogni settimana",
   "repeat.monthly": "Ogni mese",

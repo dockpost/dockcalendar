@@ -5,7 +5,7 @@
 
   import EventForm from "./EventForm.svelte";
   import { errorMessage, locale, t } from "./i18n.svelte";
-  import { addDays, addMonths, allDayOn, bounds, calendarKey, type Draft, draftFor, eventsOn, layoutDay, monthDays, shifted, startOfDay, startOfWeek } from "./time";
+  import { addDays, addMonths, allDayOn, bounds, calendarKey, type Draft, draftAt, draftFor, eventsOn, layoutDay, mentionedTime, monthDays, parseDate, shifted, startOfDay, startOfWeek } from "./time";
 
   let { dockpost }: { dockpost: Dockpost } = $props();
 
@@ -182,6 +182,12 @@
     }
   }
 
+  /** Goes to where the event is, unless it shows already. */
+  function reveal(event: CalendarEvent) {
+    const { start } = bounds(event);
+    if (start < first || start >= addDays(first, days.length)) anchor = startOfDay(start);
+  }
+
   /** Takes what the form holds; if the server refuses, the form opens again as it was. */
   async function save(form: Editing, { account, event: details }: { account: string; event: EventDetails }) {
     const { event: before, scope = "series" } = form;
@@ -203,6 +209,7 @@
       timeZone: details.timeZone ?? null,
       reminders: details.reminders ?? before?.reminders,
     };
+    reveal(event);
     try {
       await commit({ replaces: before ? same(before) : () => false, event }, () =>
         before
@@ -318,13 +325,17 @@
     const offLanguage = dockpost.on("language", registerCommands);
     const offSync = dockpost.on("calendar.synced", () => void load());
     const offCommand = dockpost.on("command", ({ id }) => void actions[id]?.run());
-    // Another view's email becomes a new event at the next half hour, saved only once confirmed.
+    // Another view's email becomes a new event when it says or else at the next half hour, saved only once confirmed.
     const offAction = dockpost.on("action", async ({ id, data }) => {
       if (id !== "create-event") return;
       if (!calendars.length) await load();
       create();
       const email = data as EmailData;
-      if (editing) editing.draft = { ...editing.draft, title: email.subject, description: emailNote(email) };
+      if (!editing) return;
+      const when = mentionedTime(`${email.subject}\n${email.preview}`, locale(), new Date(email.receivedAt));
+      const draft = { ...editing.draft, title: email.subject, description: emailNote(email) };
+      editing.draft = when ? draftAt(draft, when) : draft;
+      if (when) anchor = parseDate(when.date);
     });
     // A search result: its week (or day), with the event open.
     const offShow = dockpost.on("show", (data) => {
@@ -516,6 +527,7 @@
     border-right: 1px solid var(--line);
     background: var(--surface);
     overflow: auto;
+    overflow-wrap: anywhere;
   }
   h2 {
     margin: 0 0 10px;
@@ -551,6 +563,7 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 10px 16px;
@@ -575,7 +588,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: 56px repeat(var(--days), 1fr);
+    grid-template-columns: 56px repeat(var(--days), minmax(0, 1fr));
   }
   .gutter {
     color: var(--muted);
@@ -796,5 +809,37 @@
   .error {
     margin: 8px 16px 0;
     color: #c0392b;
+  }
+  /* The calendars above the days, where there is no room beside them. */
+  @media (max-width: 760px) {
+    .app {
+      flex-direction: column;
+    }
+    aside {
+      width: auto;
+      max-height: 25vh;
+      padding: 8px 16px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    aside h2 {
+      display: none;
+    }
+    aside ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+    }
+    .main {
+      min-height: 0;
+    }
+    .modes {
+      margin-right: 0;
+    }
+    .head {
+      flex-wrap: wrap;
+      gap: 0 6px;
+      padding: 4px;
+    }
   }
 </style>

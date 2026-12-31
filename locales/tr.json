@@ -31,6 +31,7 @@
   "form.description": "Notlar",
   "form.repeat": "Yineleme",
   "repeat.none": "Hiçbir zaman",
+  "repeat.same": "Eskisi gibi",
   "repeat.daily": "Her gün",
   "repeat.weekly": "Her hafta",
   "repeat.monthly": "Her ay",

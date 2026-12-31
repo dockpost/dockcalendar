@@ -31,6 +31,7 @@
   "form.description": "Notatki",
   "form.repeat": "Powtarzanie",
   "repeat.none": "Nigdy",
+  "repeat.same": "Jak dotąd",
   "repeat.daily": "Codziennie",
   "repeat.weekly": "Co tydzień",
   "repeat.monthly": "Co miesiąc",
