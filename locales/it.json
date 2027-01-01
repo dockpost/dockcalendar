@@ -67,5 +67,22 @@
   "error.invalid-params": "Non accettato ({detail})",
   "toast.moved": "Evento spostato",
   "toast.undo": "Annulla operazione",
-  "command.undo": "Calendario: annulla operazione"
+  "command.undo": "Calendario: annulla operazione",
+  "form.guests": "Invitati",
+  "form.addGuest": "Aggiungi nome o indirizzo",
+  "guest.remove": "Rimuovi {name}",
+  "guest.none": "Ancora nessuna risposta",
+  "guest.accepted": "Accettata",
+  "guest.tentative": "Forse",
+  "guest.declined": "Rifiutata",
+  "form.badGuest": "“{text}” non è un indirizzo email.",
+  "form.guestsSeries": "Tutta la serie ha gli stessi invitati. Per cambiarli, scegli “Tutti gli eventi della serie” qui sotto.",
+  "form.foreign": "Solo {name} può modificare questo evento.",
+  "form.send": "Invia",
+  "toast.sent": "Salvato e inviato agli invitati",
+  "confirm.remove": "Eliminare “{title}”?",
+  "confirm.removeGuests": "Gli invitati riceveranno un annullamento.",
+  "confirm.removeForeign": "{name} potrebbe essere informato che non verrai.",
+  "confirm.move": "Spostare “{title}”?",
+  "confirm.moveGuests": "Gli invitati riceveranno il nuovo orario."
 }

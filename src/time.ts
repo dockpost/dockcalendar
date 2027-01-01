@@ -1,4 +1,4 @@
-import type { CalendarEvent, EventDetails, Recurrence } from "@dockpost/sdk";
+import type { Address, CalendarEvent, EventDetails, Recurrence } from "@dockpost/sdk";
 
 /** Midnight, local time, on the day of `date`. */
 export function startOfDay(date: Date): Date {
@@ -156,6 +156,7 @@ export interface Draft {
   repeat: "" | Recurrence["frequency"];
   /** Minutes before the start. */
   reminders: number[];
+  guests: Address[];
 }
 
 /** What a new event reminds of. */
@@ -177,6 +178,7 @@ export function draftFor(event: CalendarEvent | null, slot: Date, calendar: stri
       description: "",
       repeat: "",
       reminders: usualReminders(false),
+      guests: [],
     };
   }
   const { start, end } = bounds(event);
@@ -193,6 +195,7 @@ export function draftFor(event: CalendarEvent | null, slot: Date, calendar: stri
     description: event.description,
     repeat: "",
     reminders: event.reminders ?? [],
+    guests: (event.guests ?? []).map(({ name, email }) => ({ name, email })),
   };
 }
 

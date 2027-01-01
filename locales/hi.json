@@ -67,5 +67,22 @@
   "error.invalid-params": "स्वीकार नहीं किया गया ({detail})",
   "toast.moved": "इवेंट ले जाया गया",
   "toast.undo": "पूर्ववत करें",
-  "command.undo": "कैलेंडर: पूर्ववत करें"
+  "command.undo": "कैलेंडर: पूर्ववत करें",
+  "form.guests": "मेहमान",
+  "form.addGuest": "नाम या पता जोड़ें",
+  "guest.remove": "{name} को हटाएँ",
+  "guest.none": "अभी कोई उत्तर नहीं",
+  "guest.accepted": "स्वीकार किया",
+  "guest.tentative": "शायद",
+  "guest.declined": "अस्वीकार किया",
+  "form.badGuest": "“{text}” ईमेल पता नहीं है।",
+  "form.guestsSeries": "पूरी शृंखला के मेहमान एक ही हैं। उन्हें बदलने के लिए नीचे “शृंखला के सभी इवेंट” चुनें।",
+  "form.foreign": "यह इवेंट केवल {name} बदल सकते हैं।",
+  "form.send": "भेजें",
+  "toast.sent": "सहेजा गया और मेहमानों को भेजा गया",
+  "confirm.remove": "“{title}” हटाएँ?",
+  "confirm.removeGuests": "मेहमानों को रद्द होने की सूचना मिलेगी।",
+  "confirm.removeForeign": "{name} को बताया जा सकता है कि आप नहीं आ रहे हैं।",
+  "confirm.move": "“{title}” का समय बदलें?",
+  "confirm.moveGuests": "मेहमानों को नया समय मिलेगा।"
 }

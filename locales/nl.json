@@ -67,5 +67,22 @@
   "error.invalid-params": "Niet geaccepteerd ({detail})",
   "toast.moved": "Afspraak verplaatst",
   "toast.undo": "Ongedaan maken",
-  "command.undo": "Agenda: ongedaan maken"
+  "command.undo": "Agenda: ongedaan maken",
+  "form.guests": "Gasten",
+  "form.addGuest": "Naam of adres toevoegen",
+  "guest.remove": "{name} verwijderen",
+  "guest.none": "Nog geen antwoord",
+  "guest.accepted": "Geaccepteerd",
+  "guest.tentative": "Misschien",
+  "guest.declined": "Afgewezen",
+  "form.badGuest": "“{text}” is geen e-mailadres.",
+  "form.guestsSeries": "De hele reeks heeft dezelfde gasten. Kies hieronder “Alle afspraken in de reeks” om ze te wijzigen.",
+  "form.foreign": "Alleen {name} kan deze afspraak wijzigen.",
+  "form.send": "Versturen",
+  "toast.sent": "Opgeslagen en naar de gasten gestuurd",
+  "confirm.remove": "“{title}” verwijderen?",
+  "confirm.removeGuests": "De gasten krijgen een annulering.",
+  "confirm.removeForeign": "{name} krijgt mogelijk bericht dat je niet komt.",
+  "confirm.move": "“{title}” verplaatsen?",
+  "confirm.moveGuests": "De gasten krijgen de nieuwe tijd."
 }

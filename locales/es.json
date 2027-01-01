@@ -67,5 +67,22 @@
   "error.invalid-params": "No aceptado ({detail})",
   "toast.moved": "Evento movido",
   "toast.undo": "Deshacer",
-  "command.undo": "Calendario: deshacer"
+  "command.undo": "Calendario: deshacer",
+  "form.guests": "Invitados",
+  "form.addGuest": "Añadir nombre o dirección",
+  "guest.remove": "Quitar a {name}",
+  "guest.none": "Sin respuesta",
+  "guest.accepted": "Aceptada",
+  "guest.tentative": "Quizás",
+  "guest.declined": "Rechazada",
+  "form.badGuest": "«{text}» no es una dirección de correo.",
+  "form.guestsSeries": "Toda la serie tiene los mismos invitados. Para cambiarlos, elige abajo «Todos los eventos de la serie».",
+  "form.foreign": "Solo {name} puede modificar este evento.",
+  "form.send": "Enviar",
+  "toast.sent": "Guardado y enviado a los invitados",
+  "confirm.remove": "¿Eliminar «{title}»?",
+  "confirm.removeGuests": "Los invitados recibirán una cancelación.",
+  "confirm.removeForeign": "Es posible que {name} reciba un aviso de que no vas a asistir.",
+  "confirm.move": "¿Mover «{title}»?",
+  "confirm.moveGuests": "Los invitados recibirán el nuevo horario."
 }

@@ -67,5 +67,22 @@
   "error.invalid-params": "받아들여지지 않았습니다 ({detail})",
   "toast.moved": "일정을 이동했습니다",
   "toast.undo": "실행 취소",
-  "command.undo": "캘린더: 실행 취소"
+  "command.undo": "캘린더: 실행 취소",
+  "form.guests": "참석자",
+  "form.addGuest": "이름 또는 주소 추가",
+  "guest.remove": "{name} 제거",
+  "guest.none": "아직 답변 없음",
+  "guest.accepted": "수락함",
+  "guest.tentative": "미정",
+  "guest.declined": "거절함",
+  "form.badGuest": "“{text}”은(는) 이메일 주소가 아닙니다.",
+  "form.guestsSeries": "반복 일정 전체의 참석자가 같습니다. 변경하려면 아래에서 “반복되는 모든 일정”을 선택하세요.",
+  "form.foreign": "{name}만 이 일정을 변경할 수 있습니다.",
+  "form.send": "보내기",
+  "toast.sent": "저장하고 참석자에게 보냈습니다",
+  "confirm.remove": "“{title}”을(를) 삭제할까요?",
+  "confirm.removeGuests": "참석자에게 취소 알림이 전송됩니다.",
+  "confirm.removeForeign": "{name}에게 불참 알림이 전송될 수 있습니다.",
+  "confirm.move": "“{title}”을(를) 옮길까요?",
+  "confirm.moveGuests": "참석자에게 새 시간이 전송됩니다."
 }

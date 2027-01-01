@@ -67,5 +67,22 @@
   "error.invalid-params": "Non accepté ({detail})",
   "toast.moved": "Événement déplacé",
   "toast.undo": "Annuler l'action",
-  "command.undo": "Agenda : annuler l'action"
+  "command.undo": "Agenda : annuler l'action",
+  "form.guests": "Invités",
+  "form.addGuest": "Ajouter un nom ou une adresse",
+  "guest.remove": "Retirer {name}",
+  "guest.none": "Pas encore de réponse",
+  "guest.accepted": "Acceptée",
+  "guest.tentative": "Peut-être",
+  "guest.declined": "Refusée",
+  "form.badGuest": "« {text} » n'est pas une adresse e-mail.",
+  "form.guestsSeries": "Toute la série a les mêmes invités. Pour les modifier, choisissez « Tous les événements de la série » ci-dessous.",
+  "form.foreign": "Seul l'organisateur ({name}) peut modifier cet événement.",
+  "form.send": "Envoyer",
+  "toast.sent": "Enregistré et envoyé aux invités",
+  "confirm.remove": "Supprimer « {title} » ?",
+  "confirm.removeGuests": "Les invités recevront une annulation.",
+  "confirm.removeForeign": "{name} sera peut-être informé que vous ne venez pas.",
+  "confirm.move": "Déplacer « {title} » ?",
+  "confirm.moveGuests": "Les invités recevront le nouvel horaire."
 }

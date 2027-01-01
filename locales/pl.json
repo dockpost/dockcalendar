@@ -67,5 +67,22 @@
   "error.invalid-params": "Nie przyjęto ({detail})",
   "toast.moved": "Wydarzenie przeniesione",
   "toast.undo": "Cofnij",
-  "command.undo": "Kalendarz: cofnij"
+  "command.undo": "Kalendarz: cofnij",
+  "form.guests": "Goście",
+  "form.addGuest": "Dodaj nazwę lub adres",
+  "guest.remove": "Usuń: {name}",
+  "guest.none": "Brak odpowiedzi",
+  "guest.accepted": "Przyjęte",
+  "guest.tentative": "Może",
+  "guest.declined": "Odrzucone",
+  "form.badGuest": "„{text}” nie jest adresem e-mail.",
+  "form.guestsSeries": "Cała seria ma tych samych gości. Aby ich zmienić, wybierz poniżej „Wszystkie wydarzenia serii”.",
+  "form.foreign": "To wydarzenie może zmienić tylko organizator: {name}.",
+  "form.send": "Wyślij",
+  "toast.sent": "Zapisano i wysłano do gości",
+  "confirm.remove": "Usunąć „{title}”?",
+  "confirm.removeGuests": "Goście otrzymają informację o odwołaniu.",
+  "confirm.removeForeign": "Organizator ({name}) może dostać informację, że Cię nie będzie.",
+  "confirm.move": "Przenieść „{title}”?",
+  "confirm.moveGuests": "Goście otrzymają nowy termin."
 }

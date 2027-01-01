@@ -1,9 +1,11 @@
 <script lang="ts">
   import { Button, Toast } from "@dockpost/components";
-  import { type Calendar, type CalendarEvent, type Command, type EmailData, emailNote, type Dockpost, type EventDetails, type Scope } from "@dockpost/sdk";
+  import { type Calendar, type CalendarEvent, type Command, type DateData, type EmailData, emailNote, type Dockpost, type EventDetails, type Scope } from "@dockpost/sdk";
   import { onMount } from "svelte";
 
+  import Confirm from "./Confirm.svelte";
   import EventForm from "./EventForm.svelte";
+  import { nameOf, tells } from "./guests";
   import { errorMessage, locale, t } from "./i18n.svelte";
   import { addDays, addMonths, allDayOn, bounds, calendarKey, type Draft, draftAt, draftFor, eventsOn, layoutDay, mentionedTime, monthDays, parseDate, shifted, startOfDay, startOfWeek } from "./time";
 
@@ -44,6 +46,8 @@
   let editing: Editing | null = $state(null);
   /** Refused while another form was open. */
   let refused: Editing[] = [];
+  /** A question whose answer others may hear of. */
+  let asking: { title: string; text: string; yes: string; run: () => void } | null = $state(null);
   let toast: { text: string; undo?: () => unknown } | null = $state(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let scroller: HTMLElement | undefined = $state();
@@ -128,7 +132,7 @@
 
   function press(pointer: PointerEvent, event: CalendarEvent) {
     const calendar = calendars.find((c) => c.account === event.account && c.id === event.calendar);
-    if (pointer.button !== 0 || !calendar || calendar.readOnly || isAdding(event)) return;
+    if (pointer.button !== 0 || !calendar || calendar.readOnly || event.isOrganizer === false || isAdding(event)) return;
     drag = { event, x: pointer.clientX, y: pointer.clientY, scrolled: scroller?.scrollTop ?? 0, active: false, days: 0, minutes: 0 };
   }
 
@@ -152,7 +156,10 @@
     const done = drag;
     drag = null;
     if (!done?.active || (!done.days && !done.minutes)) return;
-    void move(done.event, shifted(done.event, done.days, done.minutes));
+    const to = shifted(done.event, done.days, done.minutes);
+    if (!tells(done.event)) return void move(done.event, to);
+    const title = t("confirm.move", { title: done.event.title || t("untitled") });
+    asking = { title, text: t("confirm.moveGuests"), yes: t("form.send"), run: () => void move(done.event, to) };
   }
 
   const same = (event: CalendarEvent) => (e: CalendarEvent) => e.id === event.id && e.account === event.account;
@@ -175,7 +182,9 @@
     try {
       await commit({ replaces: same(to), event: to }, async () => {
         await dockpost.calendar.update({ account, id, event, scope: series ? "occurrence" : "series" });
-        if (!undoing) notify(t("toast.moved"), () => move(to, from, true));
+        // Undo would write to the guests once more.
+        if (tells(from)) notify(t("toast.sent"));
+        else if (!undoing) notify(t("toast.moved"), () => move(to, from, true));
       });
     } catch (e) {
       error = errorMessage(e);
@@ -189,7 +198,7 @@
   }
 
   /** Takes what the form holds; if the server refuses, the form opens again as it was. */
-  async function save(form: Editing, { account, event: details }: { account: string; event: EventDetails }) {
+  async function save(form: Editing, { account, event: details }: { account: string; event: EventDetails }, sent: boolean) {
     const { event: before, scope = "series" } = form;
     editing = refused.shift() ?? null;
     // Of a series only this one shows the change until the server has worked out the others.
@@ -208,6 +217,7 @@
       end: details.end,
       timeZone: details.timeZone ?? null,
       reminders: details.reminders ?? before?.reminders,
+      guests: details.guests?.map((guest) => ({ ...guest, response: "none" })) ?? before?.guests,
     };
     reveal(event);
     try {
@@ -216,12 +226,26 @@
           ? dockpost.calendar.update({ account, id: before.id, event: { ...details, busy: before.busy }, scope: before.series ? scope : "series" })
           : dockpost.calendar.create({ account, event: details }),
       );
-      notify(t("toast.saved"));
+      notify(t(sent ? "toast.sent" : "toast.saved"));
     } catch (e) {
       const again = { ...form, error: errorMessage(e) };
       if (editing) refused.push(again);
       else editing = again;
     }
+  }
+
+  function agreed() {
+    const run = asking?.run;
+    asking = null;
+    run?.();
+  }
+
+  /** Asks first if others may hear of it. */
+  function askRemove(event: CalendarEvent, scope: Scope) {
+    const foreign = event.isOrganizer === false;
+    if (!foreign && !tells(event)) return remove(event, scope);
+    const text = foreign ? t("confirm.removeForeign", { name: nameOf(event.organizer) }) : t("confirm.removeGuests");
+    asking = { title: t("confirm.remove", { title: event.title || t("untitled") }), text, yes: t("form.remove"), run: () => remove(event, scope) };
   }
 
   /** Takes an event away at once. The server is told when Undo is no longer offered, as it could not bring back a series. */
@@ -303,7 +327,7 @@
   for (const [id, action] of Object.entries(actions)) keys[action.key.toLowerCase()] = id;
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.altKey || editing) return;
+    if (event.altKey || editing || asking) return;
     const undoing = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
     if ((event.ctrlKey || event.metaKey) && !undoing) return;
     if (event.key === "Escape") drag = null;
@@ -329,6 +353,7 @@
     const offCommand = dockpost.on("command", ({ id }) => void actions[id]?.run());
     // Another view's email becomes a new event when it says or else at the next half hour, saved only once confirmed.
     const offAction = dockpost.on("action", async ({ id, data }) => {
+      if (id === "show-day") return showDay(parseDate((data as DateData).date));
       if (id !== "create-event") return;
       if (!calendars.length) await load();
       create();
@@ -505,8 +530,12 @@
 
 {#if editing}
   {#key editing}
-    <EventForm {calendars} {...editing} onsave={save} onremove={remove} onclose={() => (editing = refused.shift() ?? null)} />
+    <EventForm {calendars} {...editing} contacts={() => dockpost.contacts.contacts()} onsave={save} onremove={askRemove} onclose={() => (editing = refused.shift() ?? null)} />
   {/key}
+{/if}
+{#if asking}
+  {@const { title, text, yes } = asking}
+  <Confirm {title} {text} {yes} onyes={agreed} onclose={() => (asking = null)} />
 {/if}
 {#if toast}
   <Toast>
