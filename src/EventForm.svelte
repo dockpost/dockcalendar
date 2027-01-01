@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Button } from "@dockpost/components";
-  import type { Calendar, CalendarEvent, EventDetails, Scope } from "@dockpost/sdk";
+  import type { Calendar, CalendarEvent, Contact, EventDetails, Scope } from "@dockpost/sdk";
   import { onMount } from "svelte";
 
+  import { nameOf, sameGuests, tells, withTyped } from "./guests";
+  import Guests from "./Guests.svelte";
   import { locale, t } from "./i18n.svelte";
-  import { calendarKey, detailsOf, type Draft, endAfter, formatBefore, formatTime, usualReminders } from "./time";
+  import { calendarKey, detailsOf, type Draft, draftFor, endAfter, formatBefore, formatTime, usualReminders } from "./time";
   import When from "./When.svelte";
 
   let {
@@ -13,6 +15,7 @@
     draft: initial,
     scope: applied = "occurrence",
     error: reason,
+    contacts,
     onsave,
     onremove,
     onclose,
@@ -24,7 +27,9 @@
     /** What it applied to and why the server refused it, if it did. */
     scope?: Scope;
     error?: string;
-    onsave: (form: { event: CalendarEvent | null; draft: Draft; scope: Scope }, details: { account: string; event: EventDetails }) => void;
+    /** Whom to suggest as guests. */
+    contacts: () => Promise<Contact[]>;
+    onsave: (form: { event: CalendarEvent | null; draft: Draft; scope: Scope }, details: { account: string; event: EventDetails }, sent: boolean) => void;
     onremove: (event: CalendarEvent, scope: Scope) => void;
     onclose: () => void;
   } = $props();
@@ -50,12 +55,24 @@
     const usual = draft.allDay ? ALL_DAY : TIMED;
     return usual.some((c) => String(c) === String(kept)) || (!event && draft.allDay) ? usual : [...usual, kept];
   });
-  const reminds = $derived(calendars.find((c) => calendarKey(c.account, c.id) === draft.calendar)?.reminders === true);
+  const calendar = $derived(calendars.find((c) => calendarKey(c.account, c.id) === draft.calendar));
+  const reminds = $derived(calendar?.reminders === true);
 
   const writable = $derived(calendars.filter((c) => !c.readOnly));
-  const readOnly = $derived(
-    event !== null && calendars.find((c) => calendarKey(c.account, c.id) === draft.calendar)?.readOnly !== false,
-  );
+  const locked = $derived(event !== null && calendar?.readOnly !== false);
+  /** A meeting of someone else: only the reminder is the user's. */
+  const foreign = $derived(event?.isOrganizer === false);
+  const readOnly = $derived(locked || foreign);
+  let guestText = $state("");
+  /** One occurrence has the guests of its series. */
+  const guestsFixed = $derived(Boolean(event?.series) && scope === "occurrence");
+  /** Whether saving writes to the guests: not for the reminder alone. */
+  const sends = $derived.by(() => {
+    if (foreign || !calendar?.guests || !(draft.guests.length || tells(event))) return false;
+    if (!event) return true;
+    const changed = (d: Draft) => JSON.stringify({ ...d, reminders: null, guests: null });
+    return !sameGuests(draft.guests, event.guests ?? []) || changed(draft) !== changed(draftFor(event, new Date(), draft.calendar));
+  });
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   function reminderText(minutes: number): string {
@@ -77,12 +94,24 @@
 
   function save(submit: SubmitEvent) {
     submit.preventDefault();
+    if (event && foreign) {
+      // All else as it was, down to the time zone.
+      const { account, calendar, title, location, description, allDay, start, end, busy } = event;
+      const details = { calendar, title, location, description, allDay, start, end, busy, timeZone: event.timeZone ?? timeZone, reminders: $state.snapshot(draft.reminders) };
+      return onsave({ event, draft: $state.snapshot(draft), scope }, { account, event: details }, false);
+    }
+    if (calendar?.guests && !guestsFixed) {
+      const { guests, rest } = withTyped(draft.guests, guestText);
+      if (rest) return void (error = t("form.badGuest", { text: rest }));
+      draft.guests = guests;
+    }
     const result = detailsOf(draft, timeZone, event?.reminders);
     if ("invalid" in result) error = t(result.invalid);
     else {
       if (!reminds) delete result.event.reminders;
       if (event?.series && scope === "occurrence") delete result.event.recurrence;
-      onsave({ event, draft: $state.snapshot(draft), scope }, result);
+      if (calendar?.guests && !guestsFixed && !sameGuests(draft.guests, event?.guests ?? [])) result.event.guests = $state.snapshot(draft.guests);
+      onsave({ event, draft: $state.snapshot(draft), scope }, result, sends);
     }
   }
 
@@ -133,7 +162,7 @@
     {#if reminds}
       <label>
         <span>{t("form.reminder")}</span>
-        <select value={String(draft.reminders)} onchange={(e) => (draft.reminders = choices.find((c) => String(c) === e.currentTarget.value) ?? [])} disabled={readOnly}>
+        <select value={String(draft.reminders)} onchange={(e) => (draft.reminders = choices.find((c) => String(c) === e.currentTarget.value) ?? [])} disabled={locked}>
           {#each choices as choice (String(choice))}
             <option value={String(choice)}>{choice.length ? choice.map(reminderText).join(", ") : t("reminder.none")}</option>
           {/each}
@@ -162,7 +191,15 @@
       <textarea rows="3" bind:value={draft.description} disabled={readOnly}></textarea>
     </label>
 
-    {#if event?.series && !readOnly}
+    {#if calendar?.guests || event?.guests?.length}
+      <div class="field top">
+        <span>{t("form.guests")}</span>
+        <Guests bind:guests={draft.guests} bind:text={guestText} answers={event?.guests ?? []} {contacts} disabled={readOnly || guestsFixed || !calendar?.guests} />
+      </div>
+      {#if guestsFixed && !readOnly && calendar?.guests}<p class="muted">{t("form.guestsSeries")}</p>{/if}
+    {/if}
+
+    {#if event?.series && !locked}
       <fieldset>
         <legend>{t("form.scope")}</legend>
         <label class="check"><input type="radio" bind:group={scope} value="occurrence" /> <span>{t("scope.occurrence")}</span></label>
@@ -170,14 +207,15 @@
       </fieldset>
     {/if}
 
-    {#if readOnly}<p class="muted">{t("form.readOnly")}</p>{/if}
+    {#if locked}<p class="muted">{t("form.readOnly")}</p>
+    {:else if foreign}<p class="muted">{t("form.foreign", { name: nameOf(event?.organizer) })}</p>{/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
     <footer>
-      {#if event && !readOnly}<Button type="button" variant="quiet" onclick={() => onremove(event, scope)}>{t("form.remove")}</Button>{/if}
+      {#if event && !locked}<Button type="button" variant="quiet" onclick={() => onremove(event, scope)}>{t("form.remove")}</Button>{/if}
       <span class="spacer"></span>
       <Button type="button" onclick={() => onclose()}>{t("form.cancel")}</Button>
-      {#if !readOnly}<Button type="submit" variant="primary">{t("form.save")}</Button>{/if}
+      {#if !locked && (!foreign || reminds)}<Button type="submit" variant="primary">{t(sends ? "form.send" : "form.save")}</Button>{/if}
     </footer>
   </form>
 </dialog>
@@ -225,6 +263,12 @@
   label > span:first-child,
   .field > span:first-child {
     color: var(--muted);
+  }
+  .top {
+    align-items: start;
+  }
+  .top > span:first-child {
+    padding-top: 4px;
   }
   .check {
     display: flex;

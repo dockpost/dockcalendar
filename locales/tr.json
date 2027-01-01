@@ -67,5 +67,22 @@
   "error.invalid-params": "Kabul edilmedi ({detail})",
   "toast.moved": "Etkinlik taşındı",
   "toast.undo": "Geri al",
-  "command.undo": "Takvim: geri al"
+  "command.undo": "Takvim: geri al",
+  "form.guests": "Konuklar",
+  "form.addGuest": "Ad veya adres ekle",
+  "guest.remove": "{name} kişisini kaldır",
+  "guest.none": "Henüz yanıt yok",
+  "guest.accepted": "Kabul edildi",
+  "guest.tentative": "Belki",
+  "guest.declined": "Reddedildi",
+  "form.badGuest": "“{text}” bir e-posta adresi değil.",
+  "form.guestsSeries": "Serinin tamamında konuklar aynıdır. Değiştirmek için aşağıda “Serideki tüm etkinlikler” seçeneğini seçin.",
+  "form.foreign": "Bu etkinliği yalnızca {name} değiştirebilir.",
+  "form.send": "Gönder",
+  "toast.sent": "Kaydedildi ve konuklara gönderildi",
+  "confirm.remove": "“{title}” silinsin mi?",
+  "confirm.removeGuests": "Konuklara iptal bildirimi gider.",
+  "confirm.removeForeign": "{name} gelmeyeceğinizi öğrenebilir.",
+  "confirm.move": "“{title}” taşınsın mı?",
+  "confirm.moveGuests": "Konuklara yeni saat gönderilir."
 }

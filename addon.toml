@@ -1,9 +1,9 @@
 id          = "dockpost.calendar"
-version     = "0.7.0"
+version     = "0.8.0"
 key         = "RWRtZuvlVrvlvGNoqGd7gfbGBwNwriiML3CuRaXeGEVFcNRLtU1bTzUP"
 provides    = ["calendar.view"]
-requires    = ["calendar.store ^1"]
-permissions = ["calendar:read", "calendar:write"]
+requires    = ["calendar.store ^1.2"]
+permissions = ["calendar:read", "calendar:write", "calendar:invite", "contacts:read"]
 languages   = ["en", "de", "es", "fr", "hi", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"]
 
 [contributes.rail]
@@ -15,3 +15,9 @@ id      = "create-event"
 title   = "Create event"
 titles  = { de = "Termin anlegen", es = "Crear evento", fr = "Créer un événement", hi = "इवेंट बनाएँ", it = "Crea evento", ja = "予定を作成", ko = "일정 만들기", nl = "Afspraak maken", pl = "Utwórz wydarzenie", pt = "Criar evento", ru = "Создать событие", tr = "Etkinlik oluştur", zh = "创建日程" }
 accepts = "email"
+
+[[contributes.actions]]
+id      = "show-day"
+title   = "Show in calendar"
+titles  = { de = "Im Kalender zeigen", es = "Ver en el calendario", fr = "Afficher dans l'agenda", hi = "कैलेंडर में दिखाएँ", it = "Mostra nel calendario", ja = "カレンダーで表示", ko = "캘린더에서 보기", nl = "In agenda tonen", pl = "Pokaż w kalendarzu", pt = "Mostrar no calendário", ru = "Показать в календаре", tr = "Takvimde göster", zh = "在日历中显示" }
+accepts = "date"

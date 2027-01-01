@@ -67,5 +67,22 @@
   "error.invalid-params": "Nicht angenommen ({detail})",
   "toast.moved": "Termin verschoben",
   "toast.undo": "Rückgängig",
-  "command.undo": "Kalender: Rückgängig"
+  "command.undo": "Kalender: Rückgängig",
+  "form.guests": "Gäste",
+  "form.addGuest": "Name oder Adresse hinzufügen",
+  "guest.remove": "{name} entfernen",
+  "guest.none": "Noch keine Antwort",
+  "guest.accepted": "Zugesagt",
+  "guest.tentative": "Vielleicht",
+  "guest.declined": "Abgesagt",
+  "form.badGuest": "„{text}“ ist keine E-Mail-Adresse.",
+  "form.guestsSeries": "Die ganze Serie hat dieselben Gäste. Um sie zu ändern, wähle unten „Alle Termine der Serie“.",
+  "form.foreign": "Nur {name} kann diesen Termin ändern.",
+  "form.send": "Senden",
+  "toast.sent": "Gespeichert und an die Gäste gesendet",
+  "confirm.remove": "„{title}“ löschen?",
+  "confirm.removeGuests": "Die Gäste erhalten eine Absage.",
+  "confirm.removeForeign": "{name} erfährt möglicherweise, dass du nicht kommst.",
+  "confirm.move": "„{title}“ verschieben?",
+  "confirm.moveGuests": "Die Gäste erhalten die neue Zeit."
 }

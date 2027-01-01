@@ -67,5 +67,22 @@
   "error.invalid-params": "Not accepted ({detail})",
   "toast.moved": "Event moved",
   "toast.undo": "Undo",
-  "command.undo": "Calendar: undo"
+  "command.undo": "Calendar: undo",
+  "form.guests": "Guests",
+  "form.addGuest": "Add a name or address",
+  "guest.remove": "Remove {name}",
+  "guest.none": "No answer yet",
+  "guest.accepted": "Accepted",
+  "guest.tentative": "Maybe",
+  "guest.declined": "Declined",
+  "form.badGuest": "“{text}” is not an email address.",
+  "form.guestsSeries": "The whole series has the same guests. To change them, choose “Every event in the series” below.",
+  "form.foreign": "Only {name} can change this event.",
+  "form.send": "Send",
+  "toast.sent": "Saved and sent to the guests",
+  "confirm.remove": "Delete “{title}”?",
+  "confirm.removeGuests": "The guests get a cancellation.",
+  "confirm.removeForeign": "{name} may be told that you are not coming.",
+  "confirm.move": "Move “{title}”?",
+  "confirm.moveGuests": "The guests get the new time."
 }

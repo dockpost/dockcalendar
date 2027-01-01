@@ -67,5 +67,22 @@
   "error.invalid-params": "受け付けられませんでした ({detail})",
   "toast.moved": "予定を移動しました",
   "toast.undo": "元に戻す",
-  "command.undo": "カレンダー: 元に戻す"
+  "command.undo": "カレンダー: 元に戻す",
+  "form.guests": "ゲスト",
+  "form.addGuest": "名前またはアドレスを追加",
+  "guest.remove": "{name}を削除",
+  "guest.none": "未返答",
+  "guest.accepted": "承諾済み",
+  "guest.tentative": "仮承諾",
+  "guest.declined": "辞退済み",
+  "form.badGuest": "「{text}」はメールアドレスではありません。",
+  "form.guestsSeries": "ゲストは繰り返し全体で共通です。変更するには、下の「繰り返しのすべての予定」を選んでください。",
+  "form.foreign": "この予定を変更できるのは{name}だけです。",
+  "form.send": "送信",
+  "toast.sent": "保存し、ゲストに送信しました",
+  "confirm.remove": "「{title}」を削除しますか？",
+  "confirm.removeGuests": "ゲストにキャンセルの通知が届きます。",
+  "confirm.removeForeign": "{name}に欠席の通知が届くことがあります。",
+  "confirm.move": "「{title}」を移動しますか？",
+  "confirm.moveGuests": "ゲストに新しい日時が届きます。"
 }

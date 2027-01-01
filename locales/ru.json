@@ -67,5 +67,22 @@
   "error.invalid-params": "Не принято ({detail})",
   "toast.moved": "Событие перемещено",
   "toast.undo": "Отменить действие",
-  "command.undo": "Календарь: отменить действие"
+  "command.undo": "Календарь: отменить действие",
+  "form.guests": "Гости",
+  "form.addGuest": "Добавить имя или адрес",
+  "guest.remove": "Удалить: {name}",
+  "guest.none": "Ответа пока нет",
+  "guest.accepted": "Принято",
+  "guest.tentative": "Возможно",
+  "guest.declined": "Отклонено",
+  "form.badGuest": "«{text}» — не адрес электронной почты.",
+  "form.guestsSeries": "У всей серии одни и те же гости. Чтобы их изменить, выберите ниже «Все события серии».",
+  "form.foreign": "Изменить это событие может только организатор: {name}.",
+  "form.send": "Отправить",
+  "toast.sent": "Сохранено и отправлено гостям",
+  "confirm.remove": "Удалить «{title}»?",
+  "confirm.removeGuests": "Гости получат уведомление об отмене.",
+  "confirm.removeForeign": "Организатор ({name}) может узнать, что вы не придёте.",
+  "confirm.move": "Перенести «{title}»?",
+  "confirm.moveGuests": "Гости получат новое время."
 }

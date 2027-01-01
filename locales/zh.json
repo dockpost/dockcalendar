@@ -67,5 +67,22 @@
   "error.invalid-params": "未被接受 ({detail})",
   "toast.moved": "日程已移动",
   "toast.undo": "撤销",
-  "command.undo": "日历：撤销"
+  "command.undo": "日历：撤销",
+  "form.guests": "来宾",
+  "form.addGuest": "添加姓名或地址",
+  "guest.remove": "移除{name}",
+  "guest.none": "尚未答复",
+  "guest.accepted": "已接受",
+  "guest.tentative": "暂定",
+  "guest.declined": "已拒绝",
+  "form.badGuest": "“{text}”不是电子邮件地址。",
+  "form.guestsSeries": "整个系列的来宾相同。要更改来宾，请在下方选择“系列中的所有日程”。",
+  "form.foreign": "只有{name}可以更改此日程。",
+  "form.send": "发送",
+  "toast.sent": "已保存并发送给来宾",
+  "confirm.remove": "删除“{title}”？",
+  "confirm.removeGuests": "来宾会收到取消通知。",
+  "confirm.removeForeign": "{name}可能会得知您不参加。",
+  "confirm.move": "移动“{title}”？",
+  "confirm.moveGuests": "来宾会收到新的时间。"
 }
