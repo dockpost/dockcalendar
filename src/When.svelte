@@ -66,7 +66,7 @@
   function onkeydown(event: KeyboardEvent) {
     if (event.key === "Escape" && at) {
       // Closes the list only, not the form around it.
-      event.stopPropagation();
+      event.preventDefault();
       at = null;
     } else if (event.key === "Enter" && at) {
       event.preventDefault();
