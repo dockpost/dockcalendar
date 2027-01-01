@@ -86,17 +86,18 @@
     }
   }
 
-  function onkeydown(key: KeyboardEvent) {
-    if (key.key === "Escape") onclose();
-  }
-
   onMount(() => titleInput?.focus());
 </script>
 
-<svelte:window {onkeydown} />
-
-<!-- svelte-ignore a11y_click_events_have_key_events (Escape closes it, on the window) -->
-<div class="backdrop" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.target === e.currentTarget && onclose()}>
+<!-- Modal: the focus stays in here, and what is typed cannot reach the page behind. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Escape closes it, as a cancel) -->
+<dialog
+  class="backdrop"
+  aria-label={t(event ? "form.edit" : "form.new")}
+  {@attach (dialog: HTMLDialogElement) => dialog.showModal()}
+  oncancel={(e) => (e.preventDefault(), onclose())}
+  onclick={(e) => e.target === e.currentTarget && onclose()}
+>
   <form aria-label={t(event ? "form.edit" : "form.new")} onsubmit={save}>
     <input class="title" bind:this={titleInput} bind:value={draft.title} placeholder={t("form.title")} aria-label={t("form.title")} disabled={readOnly} />
 
@@ -179,16 +180,28 @@
       {#if !readOnly}<Button type="submit" variant="primary">{t("form.save")}</Button>{/if}
     </footer>
   </form>
-</div>
+</dialog>
 
 <style>
   .backdrop {
     position: fixed;
     inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--ink);
     display: grid;
     place-items: center;
     background: color-mix(in srgb, var(--ink) 25%, transparent);
     z-index: 10;
+  }
+  .backdrop::backdrop {
+    background: none;
   }
   form {
     width: min(440px, calc(100vw - 32px));

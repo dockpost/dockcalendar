@@ -303,10 +303,12 @@
   for (const [id, action] of Object.entries(actions)) keys[action.key.toLowerCase()] = id;
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey || editing) return;
+    if (event.altKey || editing) return;
+    const undoing = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
+    if ((event.ctrlKey || event.metaKey) && !undoing) return;
     if (event.key === "Escape") drag = null;
     if (event.target instanceof HTMLInputElement) return;
-    const id = keys[event.key];
+    const id = undoing ? "undo" : keys[event.key];
     if (!id) return;
     event.preventDefault();
     void actions[id]?.run();
@@ -542,6 +544,7 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
   label {
