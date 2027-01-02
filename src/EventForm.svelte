@@ -331,7 +331,7 @@
     margin: 0;
   }
   .error {
-    color: #c0392b;
+    color: var(--danger, #c0392b);
     margin: 0;
   }
 </style>
