@@ -156,7 +156,7 @@
     color: #1f9d6b;
   }
   .declined {
-    color: #c0392b;
+    color: var(--danger, #c0392b);
   }
   button {
     font: inherit;
@@ -169,7 +169,7 @@
   }
   button:hover {
     color: var(--ink);
-    background: var(--line);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
   input {
     font: inherit;
@@ -201,7 +201,7 @@
     cursor: pointer;
   }
   .popup li[aria-selected="true"] {
-    background: var(--line);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
   strong {
     margin-right: 6px;

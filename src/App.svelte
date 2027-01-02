@@ -406,6 +406,7 @@
 
 <div class="app">
   <aside aria-label={t("calendars")}>
+    <div class="new"><Button variant="primary" onclick={() => create()} title="{t('newEvent')} (N)">{t("newEvent")}</Button></div>
     <h2>{t("calendars")}</h2>
     {#if !loaded && !error}
       <div class="skeleton" aria-hidden="true"><span></span><span></span></div>
@@ -439,7 +440,6 @@
         <Button variant={mode === "week" ? "primary" : "default"} onclick={() => (mode = "week")} title="{t('view.week')} (W)">{t("view.week")}</Button>
         <Button variant={mode === "month" ? "primary" : "default"} onclick={() => (mode = "month")} title="{t('view.month')} (M)">{t("view.month")}</Button>
       </span>
-      <Button variant="primary" onclick={() => create()} title="{t('newEvent')} (N)">{t("newEvent")}</Button>
     </header>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -552,20 +552,23 @@
     display: flex;
   }
   aside {
-    width: 200px;
+    width: 240px;
+    box-sizing: border-box;
     flex: none;
-    padding: 16px 14px;
+    padding: 12px 10px;
     border-right: 1px solid var(--line);
     background: var(--surface);
     overflow: auto;
     overflow-wrap: anywhere;
   }
+  .new {
+    display: grid;
+    margin: 0 4px 14px;
+  }
   h2 {
-    margin: 0 0 10px;
+    margin: 0 8px 10px;
     font-size: 12px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--muted);
   }
   ul {
@@ -796,7 +799,7 @@
   }
   .number:hover,
   .more:hover {
-    background: var(--line);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
   .other .number,
   .more {
@@ -840,7 +843,7 @@
   }
   .error {
     margin: 8px 16px 0;
-    color: #c0392b;
+    color: var(--danger, #c0392b);
   }
   /* The calendars above the days, where there is no room beside them. */
   @media (max-width: 760px) {
@@ -853,6 +856,10 @@
       padding: 8px 16px;
       border-right: 0;
       border-bottom: 1px solid var(--line);
+    }
+    .new {
+      justify-content: start;
+      margin: 0 0 8px;
     }
     aside h2 {
       display: none;

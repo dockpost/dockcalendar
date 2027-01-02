@@ -181,7 +181,7 @@
     flex: 1 1 40%;
   }
   input[aria-invalid="true"] {
-    border-color: #c0392b;
+    border-color: var(--danger, #c0392b);
   }
   .popup {
     position: fixed;
@@ -212,7 +212,7 @@
   }
   button:hover,
   button[aria-selected="true"] {
-    background: var(--line);
+    background: color-mix(in srgb, var(--ink) 12%, transparent);
   }
   .month {
     display: flex;
